@@ -52,7 +52,7 @@ From the **More** tab:
 
 ## App Icon & Polish
 
-- **App Icon**: Generated opaque dark-and-blue Philippine peso (`₱`) icon in `App/Assets.xcassets/AppIcon.appiconset` covering all required iPhone sizes (`20@2x` through `1024×1024`).
+- **App Icon**: Bold geometric **Rising Trail** icon (white curved ascending path with `#4C9BFF` dot on near-black `#0E0E0E`) in `App/Assets.xcassets/AppIcon.appiconset` covering all required iPhone sizes (`20@2x` through `1024×1024`).
 - **Home Top Bar**: Avatar opens **Profile & Settings** (editable display name in `AppStorage`), Bell opens **Reminders** (overdue installments, overdue Utang, overdue/upcoming PayLater bills, and installments due within 7 days — badge hides automatically when empty), and Support opens **Help & Tips**.
 - **Safety & Accessibility**: Keypad caps amounts at `₱9,999,999.99`, Save buttons disable while saving to prevent double entries, failed saves surface user-facing alerts, and Dynamic Type scales large figures cleanly with accessibility labels on interactive buttons.
 
