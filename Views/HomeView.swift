@@ -2,13 +2,14 @@ import SwiftData
 import SwiftUI
 
 struct HomeView: View {
+    @Environment(\.modelContext) private var modelContext
+
     @Query(sort: \Account.sortOrder) private var accounts: [Account]
     @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
     @Query(sort: \Installment.createdAt, order: .reverse) private var installments: [Installment]
     @Query(sort: \Debt.createdAt, order: .reverse) private var debts: [Debt]
 
     @AppStorage("PaTrack.isBalanceHidden") private var isBalanceHidden: Bool = false
-    @AppStorage("PaTrack.displayName") private var displayName: String = ""
 
     var onSeeAllTransactions: () -> Void = {}
 
@@ -19,6 +20,9 @@ struct HomeView: View {
     @State private var isShowingHelpSheet: Bool = false
     @State private var editingExpenseOrIncome: Transaction? = nil
     @State private var editingTransfer: Transaction? = nil
+    @State private var pendingDeleteTransaction: Transaction? = nil
+    @State private var pendingDeleteLinkInfo: TransactionLinkInfo = .none
+    @State private var deleteErrorMessage: String? = nil
 
     private struct AddTransactionKindWrapper: Identifiable {
         let kind: TransactionKind
@@ -71,13 +75,6 @@ struct HomeView: View {
         )
     }
 
-    private var avatarInitials: String {
-        let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "" }
-        let parts = trimmed.split(separator: " ").prefix(2)
-        return parts.compactMap { $0.first.map(String.init) }.joined().uppercased()
-    }
-
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
@@ -126,6 +123,41 @@ struct HomeView: View {
         .sheet(isPresented: $isShowingHelpSheet) {
             HelpGuideSheet()
         }
+        .confirmationDialog(
+            TransactionDeletionHelper.confirmationTitle(for: pendingDeleteLinkInfo),
+            isPresented: Binding(
+                get: { pendingDeleteTransaction != nil },
+                set: { if !$0 { pendingDeleteTransaction = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button(TransactionDeletionHelper.confirmButtonTitle(for: pendingDeleteLinkInfo), role: .destructive) {
+                if let target = pendingDeleteTransaction {
+                    performDelete(target)
+                }
+                pendingDeleteTransaction = nil
+            }
+            Button("Cancel", role: .cancel) {
+                pendingDeleteTransaction = nil
+            }
+        } message: {
+            if let target = pendingDeleteTransaction {
+                Text(TransactionDeletionHelper.confirmationMessage(for: target, linkInfo: pendingDeleteLinkInfo))
+            }
+        }
+        .alert(
+            "Could Not Delete",
+            isPresented: Binding(
+                get: { deleteErrorMessage != nil },
+                set: { if !$0 { deleteErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {
+                deleteErrorMessage = nil
+            }
+        } message: {
+            Text(deleteErrorMessage ?? "An unexpected error occurred while deleting the transaction.")
+        }
     }
 
     // MARK: - Top Row
@@ -136,55 +168,12 @@ struct HomeView: View {
                 Haptics.impactLight()
                 isShowingProfileSheet = true
             } label: {
-                ZStack {
-                    Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [AppTheme.accent, Color(hex: "#5AA0F2")],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                        .frame(width: 36, height: 36)
-
-                    if avatarInitials.isEmpty {
-                        Image(systemName: "person.fill")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(.white)
-                    } else {
-                        Text(avatarInitials)
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(.white)
-                    }
-                }
-                .frame(width: 44, height: 44)
-                .background {
-                    ZStack {
-                        Circle().fill(.ultraThinMaterial)
-                        Circle().fill(Color.white.opacity(0.38))
-                    }
-                    .shadow(
-                        color: AppTheme.cardShadowColor,
-                        radius: 12,
-                        x: 0,
-                        y: 4
-                    )
-                }
-                .overlay(
-                    Circle()
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.65), Color.white.opacity(0.12)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.9
-                        )
-                        .allowsHitTesting(false)
-                )
+                Text("P")
+                    .font(.system(size: 20, weight: .heavy, design: .rounded))
+                    .foregroundStyle(AppTheme.textPrimary)
             }
-            .buttonStyle(ScalePressButtonStyle(pressedScale: 0.93))
-            .accessibilityLabel("Profile and settings")
+            .buttonStyle(RoundIconButtonStyle())
+            .accessibilityLabel("Profile")
 
             Spacer()
 
@@ -346,11 +335,7 @@ struct HomeView: View {
                     ForEach(recentTransactions) { transaction in
                         Button {
                             Haptics.impactLight()
-                            if transaction.kind == .transfer {
-                                editingTransfer = transaction
-                            } else {
-                                editingExpenseOrIncome = transaction
-                            }
+                            openEditor(for: transaction)
                         } label: {
                             TransactionRowView(
                                 transaction: transaction,
@@ -358,6 +343,19 @@ struct HomeView: View {
                             )
                         }
                         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.98))
+                        .contextMenu {
+                            Button {
+                                openEditor(for: transaction)
+                            } label: {
+                                Label("Edit", systemImage: "pencil")
+                            }
+
+                            Button(role: .destructive) {
+                                requestDelete(for: transaction)
+                            } label: {
+                                Label("Delete", systemImage: "trash")
+                            }
+                        }
                     }
                 }
             }
@@ -403,6 +401,30 @@ struct HomeView: View {
         }
         .frame(maxWidth: .infinity)
         .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 26)
+    }
+
+    // MARK: - Edit & Delete Helpers
+
+    private func openEditor(for transaction: Transaction) {
+        if transaction.kind == .transfer {
+            editingTransfer = transaction
+        } else {
+            editingExpenseOrIncome = transaction
+        }
+    }
+
+    private func requestDelete(for transaction: Transaction) {
+        pendingDeleteLinkInfo = TransactionDeletionHelper.linkInfo(for: transaction, in: modelContext)
+        pendingDeleteTransaction = transaction
+    }
+
+    private func performDelete(_ transaction: Transaction) {
+        do {
+            try TransactionDeletionHelper.delete(transaction: transaction, in: modelContext)
+            Haptics.impactLight()
+        } catch {
+            deleteErrorMessage = error.localizedDescription
+        }
     }
 }
 

@@ -16,6 +16,7 @@ struct TransferSheet: View {
     @State private var date: Date
     @State private var note: String
     @State private var isSaving: Bool = false
+    @State private var isShowingDeleteConfirm: Bool = false
     @State private var saveErrorMessage: String? = nil
 
     init(
@@ -122,6 +123,10 @@ struct TransferSheet: View {
                     AmountKeypadView(input: $amountInput)
 
                     detailsCard
+
+                    if editingTransaction != nil {
+                        deleteTransactionButton
+                    }
                 }
                 .padding(.horizontal, AppTheme.screenHorizontalPadding)
                 .padding(.top, 14)
@@ -133,6 +138,18 @@ struct TransferSheet: View {
         }
         .onAppear {
             assignDefaultAccountsIfNeeded()
+        }
+        .confirmationDialog(
+            "Delete this transaction?",
+            isPresented: $isShowingDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button("Delete Transaction", role: .destructive) {
+                deleteEditingTransfer()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Delete this transaction? This can't be undone. Both accounts will be updated.")
         }
         .alert(
             "Could Not Save",
@@ -324,7 +341,27 @@ struct TransferSheet: View {
         .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
     }
 
-    // MARK: - Save Footer
+    // MARK: - Delete Button & Save Footer
+
+    private var deleteTransactionButton: some View {
+        Button(role: .destructive) {
+            Haptics.impactLight()
+            isShowingDeleteConfirm = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "trash.fill")
+                Text("Delete transaction")
+            }
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(AppTheme.danger)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .opaqueGlassCardSurface(cornerRadius: 18)
+        }
+        .buttonStyle(ScalePressButtonStyle())
+        .disabled(isSaving)
+        .accessibilityLabel("Delete transaction")
+    }
 
     private var saveFooter: some View {
         VStack(spacing: 0) {
@@ -429,6 +466,19 @@ struct TransferSheet: View {
             if let insertedTransfer {
                 modelContext.delete(insertedTransfer)
             }
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func deleteEditingTransfer() {
+        guard !isSaving, let existing = editingTransaction else { return }
+        isSaving = true
+        do {
+            try TransactionDeletionHelper.delete(transaction: existing, in: modelContext)
+            Haptics.impactLight()
+            dismiss()
+        } catch {
             isSaving = false
             saveErrorMessage = error.localizedDescription
         }

@@ -19,6 +19,7 @@ struct TransactionsListView: View {
     @State private var editingTransfer: Transaction? = nil
     @State private var isShowingAddSheet: Bool = false
     @State private var pendingDeleteTransaction: Transaction? = nil
+    @State private var pendingDeleteLinkInfo: TransactionLinkInfo = .none
     @State private var saveErrorMessage: String? = nil
 
     private enum KindFilter: String, CaseIterable, Identifiable {
@@ -126,25 +127,39 @@ struct TransactionsListView: View {
                     ForEach(groupedDays) { group in
                         Section {
                             ForEach(group.transactions) { transaction in
-                                Button {
+                                TransactionRowView(
+                                    transaction: transaction,
+                                    accounts: accounts
+                                )
+                                .contentShape(Rectangle())
+                                .onTapGesture {
                                     Haptics.impactLight()
                                     openEditor(for: transaction)
-                                } label: {
-                                    TransactionRowView(
-                                        transaction: transaction,
-                                        accounts: accounts
-                                    )
                                 }
-                                .buttonStyle(.plain)
+                                .contextMenu {
+                                    Button {
+                                        openEditor(for: transaction)
+                                    } label: {
+                                        Label("Edit", systemImage: "pencil")
+                                    }
+
+                                    Button(role: .destructive) {
+                                        requestDelete(for: transaction)
+                                    } label: {
+                                        Label("Delete", systemImage: "trash")
+                                    }
+                                }
                                 .listRowInsets(EdgeInsets(top: 6, leading: 20, bottom: 6, trailing: 20))
                                 .listRowSeparator(.hidden)
                                 .listRowBackground(Color.clear)
-                                .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                    Button(role: .destructive) {
-                                        pendingDeleteTransaction = transaction
+                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                    Button {
+                                        Haptics.impactLight()
+                                        requestDelete(for: transaction)
                                     } label: {
                                         Label("Delete", systemImage: "trash.fill")
                                     }
+                                    .tint(AppTheme.danger)
                                 }
                             }
                         } header: {
@@ -182,14 +197,14 @@ struct TransactionsListView: View {
             TransferSheet(editingTransaction: transaction)
         }
         .confirmationDialog(
-            "Delete transaction?",
+            TransactionDeletionHelper.confirmationTitle(for: pendingDeleteLinkInfo),
             isPresented: Binding(
                 get: { pendingDeleteTransaction != nil },
                 set: { if !$0 { pendingDeleteTransaction = nil } }
             ),
             titleVisibility: .visible
         ) {
-            Button("Delete", role: .destructive) {
+            Button(TransactionDeletionHelper.confirmButtonTitle(for: pendingDeleteLinkInfo), role: .destructive) {
                 if let target = pendingDeleteTransaction {
                     deleteTransaction(target)
                 }
@@ -200,7 +215,7 @@ struct TransactionsListView: View {
             }
         } message: {
             if let target = pendingDeleteTransaction {
-                Text("Remove \(target.displayTitle(accounts: accounts)) (\(CurrencyFormatter.format(target.amount)))? Account balances will adjust automatically.")
+                Text(TransactionDeletionHelper.confirmationMessage(for: target, linkInfo: pendingDeleteLinkInfo))
             }
         }
         .alert(
@@ -430,10 +445,14 @@ struct TransactionsListView: View {
         }
     }
 
+    private func requestDelete(for transaction: Transaction) {
+        pendingDeleteLinkInfo = TransactionDeletionHelper.linkInfo(for: transaction, in: modelContext)
+        pendingDeleteTransaction = transaction
+    }
+
     private func deleteTransaction(_ transaction: Transaction) {
-        modelContext.delete(transaction)
         do {
-            try modelContext.save()
+            try TransactionDeletionHelper.delete(transaction: transaction, in: modelContext)
             Haptics.impactLight()
         } catch {
             saveErrorMessage = error.localizedDescription

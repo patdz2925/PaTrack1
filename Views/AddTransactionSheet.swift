@@ -18,6 +18,8 @@ struct AddTransactionSheet: View {
     @State private var date: Date
     @State private var note: String
     @State private var isSaving: Bool = false
+    @State private var isShowingDeleteConfirm: Bool = false
+    @State private var deleteLinkInfo: TransactionLinkInfo = .none
     @State private var saveErrorMessage: String? = nil
 
     @FocusState private var isNoteFocused: Bool
@@ -133,6 +135,10 @@ struct AddTransactionSheet: View {
                     categorySection
 
                     detailsCard
+
+                    if editingTransaction != nil {
+                        deleteTransactionButton
+                    }
                 }
                 .padding(.horizontal, AppTheme.screenHorizontalPadding)
                 .padding(.top, 14)
@@ -145,6 +151,20 @@ struct AddTransactionSheet: View {
         .onAppear {
             if selectedAccountUUID == nil {
                 selectedAccountUUID = BalanceCalculator.defaultAccount(from: availableAccounts)?.uuid
+            }
+        }
+        .confirmationDialog(
+            TransactionDeletionHelper.confirmationTitle(for: deleteLinkInfo),
+            isPresented: $isShowingDeleteConfirm,
+            titleVisibility: .visible
+        ) {
+            Button(TransactionDeletionHelper.confirmButtonTitle(for: deleteLinkInfo), role: .destructive) {
+                deleteEditingTransaction()
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            if let existing = editingTransaction {
+                Text(TransactionDeletionHelper.confirmationMessage(for: existing, linkInfo: deleteLinkInfo))
             }
         }
         .alert(
@@ -417,7 +437,29 @@ struct AddTransactionSheet: View {
         .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
     }
 
-    // MARK: - Save Footer
+    // MARK: - Delete Button & Save Footer
+
+    private var deleteTransactionButton: some View {
+        Button(role: .destructive) {
+            guard let existing = editingTransaction else { return }
+            Haptics.impactLight()
+            deleteLinkInfo = TransactionDeletionHelper.linkInfo(for: existing, in: modelContext)
+            isShowingDeleteConfirm = true
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "trash.fill")
+                Text("Delete transaction")
+            }
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(AppTheme.danger)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .opaqueGlassCardSurface(cornerRadius: 18)
+        }
+        .buttonStyle(ScalePressButtonStyle())
+        .disabled(isSaving)
+        .accessibilityLabel("Delete transaction")
+    }
 
     private var saveFooter: some View {
         VStack(spacing: 0) {
@@ -490,6 +532,19 @@ struct AddTransactionSheet: View {
             if let insertedTransaction {
                 modelContext.delete(insertedTransaction)
             }
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func deleteEditingTransaction() {
+        guard !isSaving, let existing = editingTransaction else { return }
+        isSaving = true
+        do {
+            try TransactionDeletionHelper.delete(transaction: existing, in: modelContext)
+            Haptics.impactLight()
+            dismiss()
+        } catch {
             isSaving = false
             saveErrorMessage = error.localizedDescription
         }
