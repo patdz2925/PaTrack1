@@ -5,13 +5,20 @@ struct ContentView: View {
     let initialScreen: LaunchScreen?
 
     @State private var selectedTab: AppTab
+    @State private var progressSegment: ProgressSegment
     @State private var isShowingTransactionsList: Bool = false
+    @State private var selectedDebtForDetail: Debt? = nil
     @State private var isShowingLaunchAddTransaction: Bool = false
     @State private var hasAppliedLaunchRoute: Bool = false
 
     init(initialScreen: LaunchScreen? = nil) {
         self.initialScreen = initialScreen
         _selectedTab = State(initialValue: Self.defaultTab(for: initialScreen))
+        _progressSegment = State(initialValue: initialScreen == .installments ? .installments : .utang)
+    }
+
+    private var shouldShowFloatingTabBar: Bool {
+        !isShowingTransactionsList && selectedDebtForDetail == nil
     }
 
     var body: some View {
@@ -22,7 +29,7 @@ struct ContentView: View {
             activeTabView
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            if !isShowingTransactionsList {
+            if shouldShowFloatingTabBar {
                 FloatingTabBar(selectedTab: $selectedTab)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 10)
@@ -41,6 +48,12 @@ struct ContentView: View {
                 isShowingLaunchAddTransaction = true
             case .transactions:
                 isShowingTransactionsList = true
+            case .utang:
+                selectedTab = .progress
+                progressSegment = .utang
+            case .installments:
+                selectedTab = .progress
+                progressSegment = .installments
             default:
                 break
             }
@@ -65,7 +78,15 @@ struct ContentView: View {
         case .accounts:
             AccountsView()
         case .progress:
-            ProgressPlaceholderView()
+            NavigationStack {
+                UtangInstallmentsView(selectedSegment: $progressSegment) { debt in
+                    selectedDebtForDetail = debt
+                }
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(item: $selectedDebtForDetail) { debt in
+                    DebtDetailView(debt: debt)
+                }
+            }
         case .more:
             MoreView()
         }
@@ -92,12 +113,12 @@ struct ContentView: View {
         .modelContainer(PersistenceController.makeInMemoryContainer(seeded: true))
 }
 
-#Preview("Transactions") {
-    ContentView(initialScreen: .transactions)
+#Preview("Utang") {
+    ContentView(initialScreen: .utang)
         .modelContainer(PersistenceController.makeInMemoryContainer(seeded: true))
 }
 
-#Preview("Accounts") {
-    ContentView(initialScreen: .accounts)
+#Preview("Installments") {
+    ContentView(initialScreen: .installments)
         .modelContainer(PersistenceController.makeInMemoryContainer(seeded: true))
 }

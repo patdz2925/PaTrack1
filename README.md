@@ -16,13 +16,12 @@ The app supports two optional launch arguments for automated screenshot capture 
 - `add-transaction` — Add/Edit Transaction sheet with custom `Decimal` number pad, category chips, account picker, date, and note
 - `transactions` — Full Transactions list grouped by day with search, kind/account filters, tap to edit, and swipe to delete
 - `accounts` — Accounts screen with live balances, add/rename/archive/delete management, and Cash/GCash protection
-- `progress` — Progress tab placeholder (with live Spent, Income, and Overdue summary cards)
+- `utang` — Utang & Installments screen (Utang tab with I owe / Owed to me / Overdue summary cards, All / I owe / Owed to me filter, progress bars, detail screen, and repayment logging linked to transactions)
+- `installments` — Utang & Installments screen (Installments tab with progress bars, overdue highlights, Mark as paid confirm sheet, and Undo last payment)
 - `more` — More screen with offline Backup & Export (`Export CSV` for transactions & accounts, `Export JSON` full backup via iOS Share Sheet, and last export timestamp)
 
 #### Planned for upcoming phases (accepted by `-screen`, added to `screenshots.yml` as built)
 - `analytics`
-- `utang`
-- `installments`
 
 ## Backup & Export (Offline)
 
