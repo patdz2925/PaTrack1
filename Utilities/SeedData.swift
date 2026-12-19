@@ -3,9 +3,10 @@ import SwiftData
 
 enum SeedData {
     private static let seededDefaultAccountsKey = "PaTrack.hasSeededDefaultAccounts.v1"
+    private static let addedMayaAndPayLaterKey = "PaTrack.hasAddedMayaAndPayLater.v1"
 
-    /// Normal first-launch seeding: creates starter Cash and GCash accounts
-    /// with zero balance once, without inserting sample transactions or debts.
+    /// Normal first-launch seeding: creates starter Cash, GCash, Maya Savings,
+    /// and TikTok PayLater accounts once, without inserting sample transactions or debts.
     static func seedDefaultAccountsIfNeeded(
         in context: ModelContext,
         userDefaults: UserDefaults = .standard
@@ -35,22 +36,112 @@ enum SeedData {
         let gcash = Account(
             name: "GCash",
             iconName: "iphone",
-            colorHex: "#2563EB",
+            colorHex: "#2F7DE1",
             initialBalance: .zero,
             isDefault: false,
             sortOrder: 1,
             createdAt: now
         )
+        let mayaSavings = Account(
+            name: "Maya Savings",
+            iconName: "building.columns.fill",
+            colorHex: "#0D9488",
+            initialBalance: .zero,
+            isDefault: false,
+            sortOrder: 2,
+            createdAt: now
+        )
+        let tiktokPayLater = Account(
+            name: "TikTok PayLater",
+            iconName: "creditcard.fill",
+            colorHex: "#8B5CF6",
+            initialBalance: .zero,
+            isDefault: false,
+            sortOrder: 3,
+            createdAt: now,
+            isCreditLine: true,
+            creditLimit: CurrencyFormatter.decimal(from: "3000.00"),
+            dueDay: 0
+        )
 
         context.insert(cash)
         context.insert(gcash)
+        context.insert(mayaSavings)
+        context.insert(tiktokPayLater)
 
         do {
             try context.save()
             userDefaults.set(true, forKey: seededDefaultAccountsKey)
+            userDefaults.set(true, forKey: addedMayaAndPayLaterKey)
         } catch {
             assertionFailure("Failed to save default accounts: \(error)")
         }
+    }
+
+    /// One-time upgrade check for existing installs: adds Maya Savings and
+    /// TikTok PayLater only if no account with that name exists, without modifying
+    /// or duplicating any existing accounts or transactions.
+    static func ensureMayaAndPayLaterIfNeeded(
+        in context: ModelContext,
+        userDefaults: UserDefaults = .standard
+    ) {
+        if userDefaults.bool(forKey: addedMayaAndPayLaterKey) {
+            return
+        }
+
+        let existingAccounts = (try? context.fetch(FetchDescriptor<Account>())) ?? []
+        let existingNames = Set(
+            existingAccounts.map {
+                $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            }
+        )
+
+        let now = Date()
+        var nextOrder = (existingAccounts.map(\.sortOrder).max() ?? 1) + 1
+        var insertedAny = false
+
+        if !existingNames.contains("maya savings") {
+            let mayaSavings = Account(
+                name: "Maya Savings",
+                iconName: "building.columns.fill",
+                colorHex: "#0D9488",
+                initialBalance: .zero,
+                isDefault: false,
+                sortOrder: nextOrder,
+                createdAt: now
+            )
+            context.insert(mayaSavings)
+            nextOrder += 1
+            insertedAny = true
+        }
+
+        if !existingNames.contains("tiktok paylater") {
+            let tiktokPayLater = Account(
+                name: "TikTok PayLater",
+                iconName: "creditcard.fill",
+                colorHex: "#8B5CF6",
+                initialBalance: .zero,
+                isDefault: false,
+                sortOrder: nextOrder,
+                createdAt: now,
+                isCreditLine: true,
+                creditLimit: CurrencyFormatter.decimal(from: "3000.00"),
+                dueDay: 0
+            )
+            context.insert(tiktokPayLater)
+            insertedAny = true
+        }
+
+        if insertedAny {
+            do {
+                try context.save()
+            } catch {
+                assertionFailure("Failed to add Maya Savings / TikTok PayLater: \(error)")
+                return
+            }
+        }
+
+        userDefaults.set(true, forKey: addedMayaAndPayLaterKey)
     }
 
     /// Used by the `-loadSampleData` launch argument: populates sample accounts,
@@ -89,15 +180,40 @@ enum SeedData {
         let gcash = Account(
             name: "GCash",
             iconName: "iphone",
-            colorHex: "#2563EB",
+            colorHex: "#2F7DE1",
             initialBalance: CurrencyFormatter.decimal(from: "8200.00"),
             isDefault: false,
             sortOrder: 1,
             createdAt: referenceDate
         )
 
+        let mayaSavings = Account(
+            name: "Maya Savings",
+            iconName: "building.columns.fill",
+            colorHex: "#0D9488",
+            initialBalance: CurrencyFormatter.decimal(from: "12000.00"),
+            isDefault: false,
+            sortOrder: 2,
+            createdAt: referenceDate
+        )
+
+        let tiktokPayLater = Account(
+            name: "TikTok PayLater",
+            iconName: "creditcard.fill",
+            colorHex: "#8B5CF6",
+            initialBalance: .zero,
+            isDefault: false,
+            sortOrder: 3,
+            createdAt: referenceDate,
+            isCreditLine: true,
+            creditLimit: CurrencyFormatter.decimal(from: "3000.00"),
+            dueDay: 0
+        )
+
         context.insert(cash)
         context.insert(gcash)
+        context.insert(mayaSavings)
+        context.insert(tiktokPayLater)
 
         let transactions: [(Transaction, Account)] = [
             (
@@ -152,6 +268,18 @@ enum SeedData {
             ),
             (
                 Transaction(
+                    kind: .income,
+                    amount: CurrencyFormatter.decimal(from: "48.50"),
+                    categoryRawValue: IncomeCategory.interest.rawValue,
+                    title: "Savings Interest",
+                    note: "Monthly interest earned",
+                    date: dateInCurrentMonth(daysBeforeToday: 5, referenceDate: referenceDate, calendar: calendar),
+                    accountNameSnapshot: mayaSavings.name
+                ),
+                mayaSavings
+            ),
+            (
+                Transaction(
                     kind: .expense,
                     amount: CurrencyFormatter.decimal(from: "650.00"),
                     categoryRawValue: ExpenseCategory.school.rawValue,
@@ -173,6 +301,18 @@ enum SeedData {
                     accountNameSnapshot: gcash.name
                 ),
                 gcash
+            ),
+            (
+                Transaction(
+                    kind: .expense,
+                    amount: CurrencyFormatter.decimal(from: "850.00"),
+                    categoryRawValue: ExpenseCategory.shopping.rawValue,
+                    title: "Phone Case & Cable",
+                    note: "PayLater checkout",
+                    date: dateInCurrentMonth(daysBeforeToday: 2, referenceDate: referenceDate, calendar: calendar),
+                    accountNameSnapshot: tiktokPayLater.name
+                ),
+                tiktokPayLater
             ),
             (
                 Transaction(

@@ -14,6 +14,7 @@ struct PaTrackApp: App {
             SeedData.seedSampleDataIfEmpty(in: container.mainContext)
         } else {
             SeedData.seedDefaultAccountsIfNeeded(in: container.mainContext)
+            SeedData.ensureMayaAndPayLaterIfNeeded(in: container.mainContext)
         }
 
         self.launchConfiguration = configuration

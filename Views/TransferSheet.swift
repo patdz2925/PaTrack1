@@ -8,6 +8,7 @@ struct TransferSheet: View {
     @Query(sort: \Account.sortOrder) private var accounts: [Account]
 
     private let editingTransaction: Transaction?
+    private let isBillPaymentPreset: Bool
 
     @State private var fromAccountUUID: UUID?
     @State private var toAccountUUID: UUID?
@@ -15,8 +16,13 @@ struct TransferSheet: View {
     @State private var date: Date
     @State private var note: String
 
-    init(editingTransaction: Transaction? = nil) {
+    init(
+        editingTransaction: Transaction? = nil,
+        presetDestinationAccountUUID: UUID? = nil,
+        presetAmount: Decimal? = nil
+    ) {
         self.editingTransaction = editingTransaction
+        self.isBillPaymentPreset = editingTransaction == nil && presetDestinationAccountUUID != nil
 
         if let transaction = editingTransaction {
             _fromAccountUUID = State(initialValue: transaction.account?.uuid)
@@ -26,10 +32,14 @@ struct TransferSheet: View {
             _note = State(initialValue: transaction.note)
         } else {
             _fromAccountUUID = State(initialValue: nil)
-            _toAccountUUID = State(initialValue: nil)
-            _amountInput = State(initialValue: AmountInputState())
+            _toAccountUUID = State(initialValue: presetDestinationAccountUUID)
+            if let presetAmount, presetAmount > .zero {
+                _amountInput = State(initialValue: AmountInputState(initialAmount: presetAmount))
+            } else {
+                _amountInput = State(initialValue: AmountInputState())
+            }
             _date = State(initialValue: Date())
-            _note = State(initialValue: "")
+            _note = State(initialValue: presetDestinationAccountUUID != nil ? "PayLater bill payment" : "")
         }
     }
 
@@ -49,23 +59,50 @@ struct TransferSheet: View {
         return result
     }
 
+    /// Source account picker never offers credit-line accounts.
+    private var sourceAccounts: [Account] {
+        availableAccounts.filter { !$0.isCreditLine }
+    }
+
+    /// Destination picker includes all active accounts (including PayLater for bill payments).
+    private var destinationAccounts: [Account] {
+        availableAccounts
+    }
+
     private var fromAccount: Account? {
         guard let fromAccountUUID else { return nil }
-        return availableAccounts.first { $0.uuid == fromAccountUUID }
+        return sourceAccounts.first { $0.uuid == fromAccountUUID }
     }
 
     private var toAccount: Account? {
         guard let toAccountUUID else { return nil }
-        return availableAccounts.first { $0.uuid == toAccountUUID }
+        return destinationAccounts.first { $0.uuid == toAccountUUID }
+    }
+
+    private var canSwap: Bool {
+        guard let to = toAccount, fromAccount != nil else { return false }
+        return !to.isCreditLine
+    }
+
+    private var hasValidAccountPair: Bool {
+        !sourceAccounts.isEmpty && destinationAccounts.count >= 2
     }
 
     private var canSave: Bool {
         guard amountInput.isPositive,
               let from = fromAccount,
-              let to = toAccount else {
+              let to = toAccount,
+              !from.isCreditLine else {
             return false
         }
         return from.uuid != to.uuid
+    }
+
+    private var sheetTitle: String {
+        if editingTransaction != nil {
+            return "Edit Transfer"
+        }
+        return isBillPaymentPreset ? "Pay Bill" : "Transfer"
     }
 
     var body: some View {
@@ -110,7 +147,7 @@ struct TransferSheet: View {
 
             Spacer()
 
-            Text(editingTransaction == nil ? "Transfer" : "Edit Transfer")
+            Text(sheetTitle)
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(AppTheme.textPrimary)
 
@@ -125,17 +162,18 @@ struct TransferSheet: View {
 
     private var accountsCard: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if availableAccounts.count < 2 {
+            if !hasValidAccountPair {
                 HStack(spacing: 10) {
                     Image(systemName: "exclamationmark.circle.fill")
                         .foregroundStyle(AppTheme.danger)
-                    Text("You need at least two active accounts to make a transfer.")
+                    Text("You need at least one non-credit wallet and another account to record a transfer.")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(AppTheme.textSecondary)
                 }
             } else {
                 accountSelectorRow(
                     label: "From",
+                    options: sourceAccounts,
                     selectedUUID: fromAccountUUID,
                     onSelect: selectFromAccount
                 )
@@ -146,6 +184,7 @@ struct TransferSheet: View {
                         .frame(height: 1)
 
                     Button {
+                        guard canSwap else { return }
                         Haptics.selection()
                         let previousFrom = fromAccountUUID
                         fromAccountUUID = toAccountUUID
@@ -153,14 +192,15 @@ struct TransferSheet: View {
                     } label: {
                         Image(systemName: "arrow.up.arrow.down")
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(AppTheme.accent)
+                            .foregroundStyle(canSwap ? AppTheme.accent : AppTheme.textTertiary)
                             .frame(width: 32, height: 32)
                             .background(
                                 Circle()
-                                    .fill(AppTheme.accent.opacity(0.12))
+                                    .fill(canSwap ? AppTheme.accent.opacity(0.12) : AppTheme.subtleFill)
                             )
                     }
                     .buttonStyle(ScalePressButtonStyle(pressedScale: 0.9))
+                    .disabled(!canSwap)
                     .accessibilityLabel("Swap accounts")
 
                     Rectangle()
@@ -170,6 +210,7 @@ struct TransferSheet: View {
 
                 accountSelectorRow(
                     label: "To",
+                    options: destinationAccounts,
                     selectedUUID: toAccountUUID,
                     onSelect: selectToAccount
                 )
@@ -180,6 +221,7 @@ struct TransferSheet: View {
 
     private func accountSelectorRow(
         label: String,
+        options: [Account],
         selectedUUID: UUID?,
         onSelect: @escaping (Account) -> Void
     ) -> some View {
@@ -190,7 +232,7 @@ struct TransferSheet: View {
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(availableAccounts) { account in
+                    ForEach(options) { account in
                         let isSelected = selectedUUID == account.uuid
                         let accent = Color(hex: account.colorHex)
 
@@ -225,7 +267,7 @@ struct TransferSheet: View {
 
     private var amountDisplayCard: some View {
         VStack(spacing: 4) {
-            Text("Transfer Amount")
+            Text(isBillPaymentPreset ? "Payment Amount" : "Transfer Amount")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(AppTheme.textSecondary)
 
@@ -276,7 +318,7 @@ struct TransferSheet: View {
             Button {
                 saveTransfer()
             } label: {
-                Text(editingTransaction == nil ? "Save Transfer" : "Save Changes")
+                Text(editingTransaction == nil ? (isBillPaymentPreset ? "Confirm Payment" : "Save Transfer") : "Save Changes")
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
@@ -298,28 +340,34 @@ struct TransferSheet: View {
     // MARK: - Helpers & Persistence
 
     private func assignDefaultAccountsIfNeeded() {
-        guard availableAccounts.count >= 2 else { return }
+        guard hasValidAccountPair else { return }
 
-        if fromAccountUUID == nil {
-            fromAccountUUID = BalanceCalculator.defaultAccount(from: availableAccounts)?.uuid
-                ?? availableAccounts.first?.uuid
+        if fromAccountUUID == nil || !sourceAccounts.contains(where: { $0.uuid == fromAccountUUID }) {
+            let preferredSource = BalanceCalculator.defaultAccount(from: sourceAccounts)
+            if let preferredSource, preferredSource.uuid != toAccountUUID {
+                fromAccountUUID = preferredSource.uuid
+            } else {
+                fromAccountUUID = sourceAccounts.first(where: { $0.uuid != toAccountUUID })?.uuid
+                    ?? sourceAccounts.first?.uuid
+            }
         }
 
         if toAccountUUID == nil || toAccountUUID == fromAccountUUID {
-            toAccountUUID = availableAccounts.first(where: { $0.uuid != fromAccountUUID })?.uuid
+            toAccountUUID = destinationAccounts.first(where: { $0.uuid != fromAccountUUID })?.uuid
         }
     }
 
     private func selectFromAccount(_ account: Account) {
+        guard !account.isCreditLine else { return }
         if account.uuid == toAccountUUID {
-            toAccountUUID = fromAccountUUID
+            toAccountUUID = destinationAccounts.first(where: { $0.uuid != account.uuid })?.uuid
         }
         fromAccountUUID = account.uuid
     }
 
     private func selectToAccount(_ account: Account) {
         if account.uuid == fromAccountUUID {
-            fromAccountUUID = toAccountUUID
+            fromAccountUUID = sourceAccounts.first(where: { $0.uuid != account.uuid })?.uuid
         }
         toAccountUUID = account.uuid
     }

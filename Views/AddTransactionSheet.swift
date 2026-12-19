@@ -6,6 +6,7 @@ struct AddTransactionSheet: View {
     @Environment(\.modelContext) private var modelContext
 
     @Query(sort: \Account.sortOrder) private var accounts: [Account]
+    @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
 
     private let editingTransaction: Transaction?
 
@@ -79,6 +80,38 @@ struct AddTransactionSheet: View {
     private var activeAmountColor: Color {
         guard amountInput.isPositive else { return AppTheme.textTertiary }
         return selectedKind == .income ? AppTheme.success : AppTheme.danger
+    }
+
+    private var creditLimitWarningMessage: String? {
+        guard selectedKind == .expense,
+              amountInput.isPositive,
+              let account = selectedAccount,
+              account.isCreditLine,
+              account.creditLimit > .zero else {
+            return nil
+        }
+
+        var projectedBalance = BalanceCalculator.balance(for: account, transactions: transactions)
+        if let existing = editingTransaction,
+           existing.account?.uuid == account.uuid {
+            switch existing.kind {
+            case .expense:
+                projectedBalance += existing.amount
+            case .income:
+                projectedBalance -= existing.amount
+            case .transfer:
+                projectedBalance += existing.amount
+            }
+        }
+        projectedBalance -= amountInput.decimalValue
+
+        let projectedOwed = projectedBalance < .zero ? CurrencyFormatter.rounded(-projectedBalance) : .zero
+        guard projectedOwed > account.creditLimit else {
+            return nil
+        }
+
+        let overAmount = CurrencyFormatter.rounded(projectedOwed - account.creditLimit)
+        return "Exceeds \(account.name) limit of \(CurrencyFormatter.format(account.creditLimit)) by \(CurrencyFormatter.format(overAmount)). You can still save."
     }
 
     var body: some View {
@@ -187,6 +220,18 @@ struct AddTransactionSheet: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .contentTransition(.numericText())
+
+            if let warning = creditLimitWarningMessage {
+                HStack(spacing: 6) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12, weight: .bold))
+                    Text(warning)
+                        .font(.system(size: 12, weight: .semibold))
+                        .multilineTextAlignment(.center)
+                }
+                .foregroundStyle(AppTheme.danger)
+                .padding(.top, 4)
+            }
         }
         .frame(maxWidth: .infinity)
         .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)

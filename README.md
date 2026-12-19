@@ -2,20 +2,36 @@
 
 Offline-first native iPhone budget tracker built with SwiftUI, SwiftData, Swift Charts, and App Intents (iOS 18.0+, Swift 5, Philippine Peso `₱` using `Decimal`).
 
+## Starter Accounts & Credit Line Support
+
+Fresh installs seed four protected starter accounts (none of which can be deleted, and no card numbers, expiry dates, CVVs, or logins are stored):
+- **Cash** (default wallet)
+- **GCash** (wallet)
+- **Maya Savings** (savings account; pairs with the **Interest** income category)
+- **TikTok PayLater** (credit line with default `₱3,000.00` limit and optional monthly `dueDay`)
+
+Existing installs automatically run a one-time launch check that adds **Maya Savings** and **TikTok PayLater** only if no account with those names exists, leaving existing accounts and transactions untouched.
+
+Credit-line behavior:
+- Expenses on a credit-line account reduce its balance below zero; on the **Accounts** screen it displays **Owed**, **Available** (`limit - owed`), a usage bar, an optional `"Due on the Nth"` label, **Edit credit line** (limit and due day), and **Pay bill** (opens Transfer with destination preset to PayLater and amount preset to the amount owed; credit-line accounts cannot be selected as the Transfer source).
+- **Home** total balance excludes credit-line accounts and shows a separate **PayLater owed** card beneath the hero card.
+- **Overdue** totals include PayLater owed only when `dueDay` is set and that due day in the current month has passed while an amount is still owed.
+- Recording an expense that would exceed the credit limit displays a red warning while still allowing the user to save.
+
 ## Launch Arguments (UI Preview & Testing)
 
 The app supports two optional launch arguments for automated screenshot capture and local testing. They are ignored during normal app launches from the Home Screen:
 
 - `-screen <name>` — Opens the app directly on the specified screen.
-- `-loadSampleData` — Populates sample accounts, transactions, Utang, and installments on launch **only if the SwiftData store is empty**. (Normal launches create empty `Cash` and `GCash` starter accounts instead.)
+- `-loadSampleData` — Populates sample accounts (`Cash`, `GCash`, `Maya Savings`, `TikTok PayLater`), transactions, Utang, and installments on launch **only if the SwiftData store is empty**. (Normal launches seed the four starter accounts with `₱0.00` balance instead.)
 
 ### Supported Screen Names
 
 #### Implemented so far (captured by `screenshots.yml`)
-- `home` — Home screen with hero balance card, quick actions, recent transactions, and floating tab bar
-- `add-transaction` — Add/Edit Transaction sheet with custom `Decimal` number pad, category chips, account picker, date, and note
+- `home` — Home screen with hero balance card (excluding credit lines), PayLater owed strip, quick actions, recent transactions, and floating tab bar
+- `add-transaction` — Add/Edit Transaction sheet with custom `Decimal` number pad, category chips (including `Interest` income), account picker, credit-limit warning, date, and note
 - `transactions` — Full Transactions list grouped by day with search, kind/account filters, tap to edit, and swipe to delete
-- `accounts` — Accounts screen with live balances, add/rename/archive/delete management, and Cash/GCash protection
+- `accounts` — Accounts screen with Wallets & Savings, Credit Lines (Owed/Available/usage bar, Edit credit line, Pay bill), add/rename/archive/delete management, and starter-account protection
 - `utang` — Utang & Installments screen (Utang tab with I owe / Owed to me / Overdue summary cards, All / I owe / Owed to me filter, progress bars, detail screen, and repayment logging linked to transactions)
 - `installments` — Utang & Installments screen (Installments tab with progress bars, overdue highlights, Mark as paid confirm sheet, and Undo last payment)
 - `more` — More screen with offline Backup & Export (`Export CSV` for transactions & accounts, `Export JSON` full backup via iOS Share Sheet, and last export timestamp)
@@ -26,8 +42,8 @@ The app supports two optional launch arguments for automated screenshot capture 
 ## Backup & Export (Offline)
 
 From the **More** tab:
-- **Export CSV** creates two RFC 4180-escaped UTF-8 files in the temporary directory (`PaTrack-transactions-YYYY-MM-DD.csv` and `PaTrack-accounts-YYYY-MM-DD.csv`) with plain `Decimal` amounts (no peso symbol) and ISO 8601 dates, then opens the iOS Share Sheet.
-- **Export JSON** creates `PaTrack-backup-YYYY-MM-DD.json` containing a schema `version`, `exportedAt` timestamp, accounts, transactions, debts with repayments, and installments with all `Decimal` values serialized as strings to avoid precision loss.
+- **Export CSV** creates two RFC 4180-escaped UTF-8 files in the temporary directory (`PaTrack-transactions-YYYY-MM-DD.csv` and `PaTrack-accounts-YYYY-MM-DD.csv`, including `is_credit_line`, `credit_limit`, and `due_day`) with plain `Decimal` amounts (no peso symbol) and ISO 8601 dates, then opens the iOS Share Sheet.
+- **Export JSON** creates `PaTrack-backup-YYYY-MM-DD.json` containing a schema `version`, `exportedAt` timestamp, accounts (including `isCreditLine`, `creditLimit`, and `dueDay`), transactions, debts with repayments, and installments with all `Decimal` values serialized as strings to avoid precision loss.
 
 ## GitHub Actions Screenshot Previews
 

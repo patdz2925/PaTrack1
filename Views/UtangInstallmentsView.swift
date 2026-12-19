@@ -14,6 +14,7 @@ struct UtangInstallmentsView: View {
     @Query(sort: \Debt.createdAt, order: .reverse) private var debts: [Debt]
     @Query(sort: \Installment.createdAt, order: .reverse) private var installments: [Installment]
     @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
+    @Query(sort: \Account.sortOrder) private var accounts: [Account]
 
     @Binding var selectedSegment: ProgressSegment
     var onSelectDebt: (Debt) -> Void
@@ -65,7 +66,12 @@ struct UtangInstallmentsView: View {
     }
 
     private var totalOverdue: Decimal {
-        BalanceCalculator.totalOverdue(installments: installments, debts: debts)
+        BalanceCalculator.totalOverdue(
+            installments: installments,
+            debts: debts,
+            accounts: accounts,
+            transactions: transactions
+        )
     }
 
     private var filteredDebts: [Debt] {

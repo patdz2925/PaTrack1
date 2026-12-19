@@ -133,13 +133,16 @@ enum BackupExporter {
 
         var lines: [String] = []
         lines.reserveCapacity(sorted.count + 1)
-        lines.append("name,starting_balance,archived")
+        lines.append("name,starting_balance,archived,is_credit_line,credit_limit,due_day")
 
         for account in sorted {
             let fields: [String] = [
                 account.name,
                 plainDecimalString(account.initialBalance),
-                account.isArchived ? "true" : "false"
+                account.isArchived ? "true" : "false",
+                account.isCreditLine ? "true" : "false",
+                plainDecimalString(account.creditLimit),
+                String(account.safeDueDay)
             ]
             lines.append(fields.map(escapeCSVField).joined(separator: ","))
         }
@@ -198,6 +201,9 @@ enum BackupExporter {
                 isDefault: account.isDefault,
                 isArchived: account.isArchived,
                 sortOrder: account.sortOrder,
+                isCreditLine: account.isCreditLine,
+                creditLimit: plainDecimalString(account.creditLimit),
+                dueDay: account.safeDueDay,
                 createdAt: isoFormatter.string(from: account.createdAt)
             )
         }
@@ -355,6 +361,9 @@ extension BackupExporter {
         let isDefault: Bool
         let isArchived: Bool
         let sortOrder: Int
+        let isCreditLine: Bool
+        let creditLimit: String
+        let dueDay: Int
         let createdAt: String
     }
 

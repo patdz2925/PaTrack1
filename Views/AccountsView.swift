@@ -9,11 +9,27 @@ struct AccountsView: View {
 
     @State private var isShowingAddAccount: Bool = false
     @State private var isShowingTransfer: Bool = false
+    @State private var payBillPreset: PayBillPreset? = nil
     @State private var renamingAccount: Account? = nil
+    @State private var editingCreditLineAccount: Account? = nil
     @State private var pendingDeleteAccount: Account? = nil
+
+    private struct PayBillPreset: Identifiable {
+        let id = UUID()
+        let destinationUUID: UUID
+        let owedAmount: Decimal
+    }
 
     private var activeAccounts: [Account] {
         accounts.filter { !$0.isArchived }
+    }
+
+    private var activeWalletAccounts: [Account] {
+        activeAccounts.filter { !$0.isCreditLine }
+    }
+
+    private var activeCreditLineAccounts: [Account] {
+        activeAccounts.filter { $0.isCreditLine }
     }
 
     private var archivedAccounts: [Account] {
@@ -31,7 +47,11 @@ struct AccountsView: View {
 
                 totalSummaryCard
 
-                activeAccountsSection
+                activeWalletsSection
+
+                if !activeCreditLineAccounts.isEmpty {
+                    creditLinesSection
+                }
 
                 if !archivedAccounts.isEmpty {
                     archivedAccountsSection
@@ -48,8 +68,17 @@ struct AccountsView: View {
         .sheet(isPresented: $isShowingTransfer) {
             TransferSheet()
         }
+        .sheet(item: $payBillPreset) { preset in
+            TransferSheet(
+                presetDestinationAccountUUID: preset.destinationUUID,
+                presetAmount: preset.owedAmount > .zero ? preset.owedAmount : nil
+            )
+        }
         .sheet(item: $renamingAccount) { account in
             RenameAccountSheet(account: account)
+        }
+        .sheet(item: $editingCreditLineAccount) { account in
+            EditCreditLineSheet(account: account)
         }
         .confirmationDialog(
             "Delete account?",
@@ -105,7 +134,7 @@ struct AccountsView: View {
     private var totalSummaryCard: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 5) {
-                Text("Total Across Active Accounts")
+                Text("Total Wallet & Savings Balance")
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.7))
 
@@ -119,10 +148,10 @@ struct AccountsView: View {
             Spacer(minLength: 12)
 
             VStack(alignment: .trailing, spacing: 2) {
-                Text("\(activeAccounts.count)")
+                Text("\(activeWalletAccounts.count)")
                     .font(.system(size: 20, weight: .bold).monospacedDigit())
                     .foregroundStyle(.white)
-                Text(activeAccounts.count == 1 ? "Active" : "Active")
+                Text(activeWalletAccounts.count == 1 ? "Wallet" : "Wallets")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(Color.white.opacity(0.68))
             }
@@ -149,21 +178,21 @@ struct AccountsView: View {
 
     // MARK: - Account Sections
 
-    private var activeAccountsSection: some View {
+    private var activeWalletsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Active Wallets")
+            Text("Wallets & Savings")
                 .font(.system(size: 15, weight: .bold))
                 .foregroundStyle(AppTheme.textSecondary)
 
-            if activeAccounts.isEmpty {
+            if activeWalletAccounts.isEmpty {
                 VStack(spacing: 10) {
                     Image(systemName: "wallet.pass.fill")
                         .font(.system(size: 24, weight: .semibold))
                         .foregroundStyle(AppTheme.accent)
-                    Text("No active accounts")
+                    Text("No active wallet accounts")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(AppTheme.textPrimary)
-                    Text("Tap the + button to add your first account.")
+                    Text("Tap the + button to add an account.")
                         .font(.system(size: 13))
                         .foregroundStyle(AppTheme.textSecondary)
                 }
@@ -171,9 +200,23 @@ struct AccountsView: View {
                 .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 24)
             } else {
                 LazyVStack(spacing: 12) {
-                    ForEach(activeAccounts) { account in
-                        accountCard(account)
+                    ForEach(activeWalletAccounts) { account in
+                        walletAccountCard(account)
                     }
+                }
+            }
+        }
+    }
+
+    private var creditLinesSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Credit Lines")
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(AppTheme.textSecondary)
+
+            LazyVStack(spacing: 12) {
+                ForEach(activeCreditLineAccounts) { account in
+                    creditLineCard(account)
                 }
             }
         }
@@ -187,19 +230,24 @@ struct AccountsView: View {
 
             LazyVStack(spacing: 12) {
                 ForEach(archivedAccounts) { account in
-                    accountCard(account)
-                        .opacity(0.78)
+                    if account.isCreditLine {
+                        creditLineCard(account)
+                            .opacity(0.78)
+                    } else {
+                        walletAccountCard(account)
+                            .opacity(0.78)
+                    }
                 }
             }
         }
     }
 
-    private func accountCard(_ account: Account) -> some View {
+    // MARK: - Wallet Card
+
+    private func walletAccountCard(_ account: Account) -> some View {
         let balance = BalanceCalculator.balance(for: account, transactions: transactions)
         let accent = Color(hex: account.colorHex)
         let txCount = transactionCount(for: account)
-        let deletable = canDelete(account)
-        let protectedAccount = isProtectedAccount(account)
 
         return HStack(spacing: 12) {
             ZStack {
@@ -244,67 +292,220 @@ struct AccountsView: View {
                 .foregroundStyle(balance < .zero ? AppTheme.danger : AppTheme.textPrimary)
                 .lineLimit(1)
 
-            Menu {
-                Button {
-                    renamingAccount = account
-                } label: {
-                    Label("Rename", systemImage: "pencil")
-                }
-
-                if account.isArchived {
-                    Button {
-                        toggleArchive(account)
-                    } label: {
-                        Label("Unarchive", systemImage: "tray.and.arrow.up")
-                    }
-                } else {
-                    Button {
-                        toggleArchive(account)
-                    } label: {
-                        Label("Archive", systemImage: "archivebox")
-                    }
-                    .disabled(activeAccounts.count <= 1)
-                }
-
-                Divider()
-
-                if deletable {
-                    Button(role: .destructive) {
-                        pendingDeleteAccount = account
-                    } label: {
-                        Label("Delete", systemImage: "trash")
-                    }
-                } else if protectedAccount {
-                    Button {} label: {
-                        Label("Cash & GCash cannot be deleted", systemImage: "lock.fill")
-                    }
-                    .disabled(true)
-                } else {
-                    Button {} label: {
-                        Label("Has transactions (archive instead)", systemImage: "info.circle")
-                    }
-                    .disabled(true)
-                }
-            } label: {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(AppTheme.textSecondary)
-                    .frame(width: 32, height: 32)
-                    .background(
-                        Circle()
-                            .fill(AppTheme.subtleFill)
-                    )
-            }
-            .accessibilityLabel("Account options for \(account.name)")
+            accountActionMenu(for: account)
         }
         .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 15)
+    }
+
+    // MARK: - Credit Line Card
+
+    private func creditLineCard(_ account: Account) -> some View {
+        let owed = BalanceCalculator.creditLineOwed(for: account, transactions: transactions)
+        let available = BalanceCalculator.creditLineAvailable(for: account, transactions: transactions)
+        let usage = BalanceCalculator.creditLineUsageFraction(for: account, transactions: transactions)
+        let overdue = BalanceCalculator.isCreditLineOverdue(account, transactions: transactions)
+        let isOverLimit = account.creditLimit > .zero && owed > account.creditLimit
+        let accent = Color(hex: account.colorHex)
+        let barColor: Color = (overdue || isOverLimit) ? AppTheme.danger : accent
+
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill((overdue ? AppTheme.danger : accent).opacity(0.14))
+                        .frame(width: 46, height: 46)
+
+                    Image(systemName: account.iconName)
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(overdue ? AppTheme.danger : accent)
+                }
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        Text(account.name)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .lineLimit(1)
+
+                        if overdue {
+                            Text("Overdue")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(AppTheme.danger))
+                        } else if isOverLimit {
+                            Text("Over Limit")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(AppTheme.danger)
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(AppTheme.danger.opacity(0.14)))
+                        }
+                    }
+
+                    Text("Credit limit \(CurrencyFormatter.format(account.creditLimit))")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+
+                Spacer(minLength: 6)
+
+                accountActionMenu(for: account)
+            }
+
+            HStack(spacing: 12) {
+                Text("Owed \(CurrencyFormatter.format(owed))")
+                    .font(.system(size: 14, weight: .bold).monospacedDigit())
+                    .foregroundStyle(
+                        (overdue || isOverLimit)
+                            ? AppTheme.danger
+                            : (owed > .zero ? AppTheme.textPrimary : AppTheme.success)
+                    )
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                Spacer(minLength: 8)
+
+                Text("Available \(CurrencyFormatter.format(available))")
+                    .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                    .foregroundStyle(isOverLimit ? AppTheme.danger : AppTheme.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
+
+            usageProgressBar(fraction: usage, tint: barColor)
+
+            Divider()
+
+            HStack(spacing: 8) {
+                if let dueText = account.dueDayOrdinalText {
+                    HStack(spacing: 5) {
+                        Image(systemName: "calendar")
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(dueText)
+                            .font(.system(size: 12, weight: overdue ? .bold : .medium))
+                    }
+                    .foregroundStyle(overdue ? AppTheme.danger : AppTheme.textSecondary)
+                } else {
+                    Text("No due day set")
+                        .font(.system(size: 12))
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+
+                Spacer(minLength: 8)
+
+                if !account.isArchived {
+                    Button {
+                        Haptics.impactLight()
+                        payBillPreset = PayBillPreset(
+                            destinationUUID: account.uuid,
+                            owedAmount: owed
+                        )
+                    } label: {
+                        Text("Pay bill")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .background(
+                                Capsule()
+                                    .fill(overdue ? AppTheme.danger : AppTheme.darkSurface)
+                            )
+                    }
+                    .buttonStyle(ScalePressButtonStyle(pressedScale: 0.94))
+                }
+            }
+        }
+        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
+    }
+
+    private func usageProgressBar(fraction: Double, tint: Color) -> some View {
+        let clamped = CGFloat(min(max(fraction, 0.0), 1.0))
+        return GeometryReader { geometry in
+            let width = max(CGFloat(0), geometry.size.width * clamped)
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(AppTheme.subtleFill)
+                Capsule()
+                    .fill(tint)
+                    .frame(width: width)
+            }
+        }
+        .frame(height: 8)
+    }
+
+    private func accountActionMenu(for account: Account) -> some View {
+        let deletable = canDelete(account)
+        let protectedAccount = isProtectedAccount(account)
+        let archiveDisabled = !account.isArchived && !account.isCreditLine && activeWalletAccounts.count <= 1
+
+        return Menu {
+            if account.isCreditLine {
+                Button {
+                    editingCreditLineAccount = account
+                } label: {
+                    Label("Edit credit line", systemImage: "slider.horizontal.3")
+                }
+            }
+
+            Button {
+                renamingAccount = account
+            } label: {
+                Label("Rename", systemImage: "pencil")
+            }
+
+            if account.isArchived {
+                Button {
+                    toggleArchive(account)
+                } label: {
+                    Label("Unarchive", systemImage: "tray.and.arrow.up")
+                }
+            } else {
+                Button {
+                    toggleArchive(account)
+                } label: {
+                    Label("Archive", systemImage: "archivebox")
+                }
+                .disabled(archiveDisabled)
+            }
+
+            Divider()
+
+            if deletable {
+                Button(role: .destructive) {
+                    pendingDeleteAccount = account
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+            } else if protectedAccount {
+                Button {} label: {
+                    Label("Starter account cannot be deleted", systemImage: "lock.fill")
+                }
+                .disabled(true)
+            } else {
+                Button {} label: {
+                    Label("Has transactions (archive instead)", systemImage: "info.circle")
+                }
+                .disabled(true)
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(AppTheme.textSecondary)
+                .frame(width: 32, height: 32)
+                .background(
+                    Circle()
+                        .fill(AppTheme.subtleFill)
+                )
+        }
+        .accessibilityLabel("Account options for \(account.name)")
     }
 
     // MARK: - Rules & Mutations
 
     private func isProtectedAccount(_ account: Account) -> Bool {
-        let lower = account.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return account.isDefault || lower == "cash" || lower == "gcash"
+        account.isProtectedStarterAccount
     }
 
     private func transactionCount(for account: Account) -> Int {
@@ -320,7 +521,7 @@ struct AccountsView: View {
     }
 
     private func toggleArchive(_ account: Account) {
-        if !account.isArchived && activeAccounts.count <= 1 {
+        if !account.isArchived && !account.isCreditLine && activeWalletAccounts.count <= 1 {
             return
         }
         account.isArchived.toggle()
@@ -341,6 +542,141 @@ struct AccountsView: View {
             assertionFailure("Failed to delete account: \(error)")
         }
         Haptics.impactLight()
+    }
+}
+
+// MARK: - Edit Credit Line Sheet
+
+private struct EditCreditLineSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+
+    let account: Account
+
+    @State private var limitInput: AmountInputState
+    @State private var hasDueDay: Bool
+    @State private var selectedDueDay: Int
+
+    init(account: Account) {
+        self.account = account
+        _limitInput = State(initialValue: AmountInputState(initialAmount: account.creditLimit))
+        let existingDay = account.safeDueDay
+        _hasDueDay = State(initialValue: existingDay > 0)
+        _selectedDueDay = State(initialValue: existingDay > 0 ? existingDay : 15)
+    }
+
+    private var canSave: Bool {
+        limitInput.isPositive
+    }
+
+    var body: some View {
+        ZStack {
+            AppTheme.background.ignoresSafeArea()
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        RoundIconButton(systemName: "xmark", accessibilityLabel: "Close") {
+                            dismiss()
+                        }
+                        Spacer()
+                        Text("Edit Credit Line")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Spacer()
+                        Color.clear.frame(width: 44, height: 44)
+                    }
+
+                    VStack(spacing: 4) {
+                        Text("\(account.name) Limit")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(AppTheme.textSecondary)
+
+                        Text(limitInput.formattedDisplay)
+                            .font(.system(size: 34, weight: .bold).monospacedDigit())
+                            .foregroundStyle(limitInput.isPositive ? AppTheme.textPrimary : AppTheme.textTertiary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+                            .contentTransition(.numericText())
+                    }
+                    .frame(maxWidth: .infinity)
+                    .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
+
+                    AmountKeypadView(input: $limitInput)
+
+                    VStack(alignment: .leading, spacing: 14) {
+                        Toggle(isOn: $hasDueDay.animation(.easeInOut(duration: 0.2))) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Monthly Due Day")
+                                    .font(.system(size: 14, weight: .semibold))
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                Text("Optional — used to flag overdue bills.")
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(AppTheme.textSecondary)
+                            }
+                        }
+                        .tint(AppTheme.accent)
+
+                        if hasDueDay {
+                            Divider()
+                            Stepper(value: $selectedDueDay, in: 1...31) {
+                                HStack {
+                                    Text("Due Date")
+                                        .font(.system(size: 14, weight: .semibold))
+                                        .foregroundStyle(AppTheme.textPrimary)
+                                    Spacer()
+                                    Text("Due on the \(Account.ordinalString(for: selectedDueDay))")
+                                        .font(.system(size: 14, weight: .bold))
+                                        .foregroundStyle(AppTheme.accent)
+                                }
+                            }
+                        }
+                    }
+                    .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
+                }
+                .padding(.horizontal, AppTheme.screenHorizontalPadding)
+                .padding(.top, 14)
+                .padding(.bottom, 24)
+            }
+        }
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 0) {
+                Button {
+                    saveCreditLine()
+                } label: {
+                    Text("Save Credit Line")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(
+                            Capsule()
+                                .fill(canSave ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
+                        )
+                }
+                .buttonStyle(ScalePressButtonStyle())
+                .disabled(!canSave)
+                .padding(.horizontal, AppTheme.screenHorizontalPadding)
+                .padding(.top, 10)
+                .padding(.bottom, 12)
+            }
+            .background(AppTheme.background.opacity(0.96))
+        }
+    }
+
+    private func saveCreditLine() {
+        guard canSave else { return }
+        account.creditLimit = limitInput.decimalValue
+        account.dueDay = hasDueDay ? selectedDueDay : 0
+
+        do {
+            try modelContext.save()
+        } catch {
+            assertionFailure("Failed to update credit line settings: \(error)")
+        }
+
+        Haptics.impactLight()
+        dismiss()
     }
 }
 

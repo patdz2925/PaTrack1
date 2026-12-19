@@ -21,12 +21,37 @@ struct HomeView: View {
         var id: String { kind.rawValue }
     }
 
-    private var activeAccounts: [Account] {
-        accounts.filter { !$0.isArchived }
+    private var activeWalletAccounts: [Account] {
+        accounts.filter { !$0.isArchived && !$0.isCreditLine }
+    }
+
+    private var activeCreditLineAccounts: [Account] {
+        accounts.filter { !$0.isArchived && $0.isCreditLine }
     }
 
     private var totalBalance: Decimal {
         BalanceCalculator.totalBalance(accounts: accounts, transactions: transactions)
+    }
+
+    private var payLaterOwed: Decimal {
+        BalanceCalculator.totalCreditLineOwed(accounts: accounts, transactions: transactions)
+    }
+
+    private var payLaterAvailable: Decimal {
+        let sum = activeCreditLineAccounts.reduce(Decimal.zero) { partial, account in
+            partial + BalanceCalculator.creditLineAvailable(for: account, transactions: transactions)
+        }
+        return CurrencyFormatter.rounded(sum)
+    }
+
+    private var isPayLaterOverdue: Bool {
+        activeCreditLineAccounts.contains { account in
+            BalanceCalculator.isCreditLineOverdue(account, transactions: transactions)
+        }
+    }
+
+    private var primaryCreditLineDueText: String? {
+        activeCreditLineAccounts.compactMap(\.dueDayOrdinalText).first
     }
 
     private var recentTransactions: [Transaction] {
@@ -36,7 +61,10 @@ struct HomeView: View {
     private var overdueCount: Int {
         let overdueInstallments = installments.filter { $0.isOverdue() }.count
         let overdueDebts = debts.filter { $0.direction == .iOwe && $0.isOverdue() }.count
-        return overdueInstallments + overdueDebts
+        let overdueCreditLines = activeCreditLineAccounts.filter {
+            BalanceCalculator.isCreditLineOverdue($0, transactions: transactions)
+        }.count
+        return overdueInstallments + overdueDebts + overdueCreditLines
     }
 
     var body: some View {
@@ -46,9 +74,13 @@ struct HomeView: View {
 
                 BalanceHeroCard(
                     totalBalance: totalBalance,
-                    accountCount: activeAccounts.count,
+                    accountCount: activeWalletAccounts.count,
                     isBalanceHidden: $isBalanceHidden
                 )
+
+                if !activeCreditLineAccounts.isEmpty {
+                    payLaterOwedCard
+                }
 
                 quickActionsRow
 
@@ -127,6 +159,56 @@ struct HomeView: View {
                 // Placeholder action
             }
         }
+    }
+
+    // MARK: - PayLater Summary Strip
+
+    private var payLaterOwedCard: some View {
+        let accent: Color = isPayLaterOverdue ? AppTheme.danger : Color(hex: "#8B5CF6")
+        let subtitle: String = {
+            if isPayLaterOverdue, let due = primaryCreditLineDueText {
+                return "Overdue · \(due)"
+            }
+            if let due = primaryCreditLineDueText {
+                return due
+            }
+            return "Available \(isBalanceHidden ? CurrencyFormatter.masked() : CurrencyFormatter.format(payLaterAvailable))"
+        }()
+
+        return HStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .fill(accent.opacity(0.13))
+                    .frame(width: 38, height: 38)
+
+                Image(systemName: "creditcard.fill")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(accent)
+            }
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("PayLater owed")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+
+                Text(subtitle)
+                    .font(.system(size: 12, weight: isPayLaterOverdue ? .semibold : .regular))
+                    .foregroundStyle(isPayLaterOverdue ? AppTheme.danger : AppTheme.textSecondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            Text(isBalanceHidden ? CurrencyFormatter.masked() : CurrencyFormatter.format(payLaterOwed))
+                .font(.system(size: 16, weight: .bold).monospacedDigit())
+                .foregroundStyle(
+                    isPayLaterOverdue
+                        ? AppTheme.danger
+                        : (payLaterOwed > .zero ? AppTheme.textPrimary : AppTheme.success)
+                )
+                .contentTransition(.numericText())
+        }
+        .paTrackCard(cornerRadius: 20, padding: 14)
     }
 
     // MARK: - Quick Actions

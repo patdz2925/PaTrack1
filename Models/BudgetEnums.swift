@@ -67,6 +67,7 @@ enum IncomeCategory: String, Codable, CaseIterable, Identifiable, Hashable, Send
     case allowance = "Allowance"
     case salary = "Salary"
     case gift = "Gift"
+    case interest = "Interest"
     case others = "Others"
 
     var id: String { rawValue }
@@ -78,6 +79,7 @@ enum IncomeCategory: String, Codable, CaseIterable, Identifiable, Hashable, Send
         case .allowance: return "wallet.pass.fill"
         case .salary: return "briefcase.fill"
         case .gift: return "gift.fill"
+        case .interest: return "percent"
         case .others: return "ellipsis.circle.fill"
         }
     }
@@ -87,6 +89,7 @@ enum IncomeCategory: String, Codable, CaseIterable, Identifiable, Hashable, Send
         case .allowance: return "#10B981"
         case .salary: return "#2563EB"
         case .gift: return "#EC4899"
+        case .interest: return "#0D9488"
         case .others: return "#6B7280"
         }
     }
