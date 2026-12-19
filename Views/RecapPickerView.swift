@@ -7,7 +7,6 @@ struct RecapPickerView: View {
     @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
 
     @State private var selectedMonthData: RecapMonthData? = nil
-    @State private var isShowingStory: Bool = false
 
     private var availableMonths: [RecapMonthSummary] {
         RecapCalculator.availableMonths(from: transactions)
@@ -36,8 +35,8 @@ struct RecapPickerView: View {
                 .padding(.bottom, 28)
             }
         }
-        .fullScreenCover(isPresented: $isShowingStory) {
-            RecapStoryView(data: selectedMonthData)
+        .fullScreenCover(item: $selectedMonthData) { data in
+            RecapStoryView(data: data)
         }
     }
 
@@ -60,13 +59,19 @@ struct RecapPickerView: View {
     }
 
     private func monthRowCard(_ summary: RecapMonthSummary) -> some View {
-        Button {
+        let subtitleMetric: String = {
+            if summary.totalSpent > .zero {
+                return "Spent \(CurrencyFormatter.format(summary.totalSpent))"
+            }
+            return "Income \(CurrencyFormatter.format(summary.totalIncome))"
+        }()
+
+        return Button {
             Haptics.impactLight()
             selectedMonthData = RecapCalculator.calculate(
                 for: summary.monthStart,
                 transactions: transactions
             )
-            isShowingStory = true
         } label: {
             HStack(spacing: 14) {
                 ZStack {
@@ -86,7 +91,7 @@ struct RecapPickerView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(summary.monthYearLabel)
+                    Text(summary.displayPeriodTitle)
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(AppTheme.textPrimary)
 
@@ -94,7 +99,7 @@ struct RecapPickerView: View {
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(AppTheme.accent)
 
-                    Text("Spent \(CurrencyFormatter.format(summary.totalSpent)) · \(summary.transactionCount) \(summary.transactionCount == 1 ? "entry" : "entries")")
+                    Text("\(subtitleMetric) · \(summary.transactionCount) \(summary.transactionCount == 1 ? "entry" : "entries")")
                         .font(.system(size: 12).monospacedDigit())
                         .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(1)
@@ -110,7 +115,7 @@ struct RecapPickerView: View {
         }
         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.97))
         .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
-        .accessibilityLabel("Open \(summary.monthYearLabel) recap")
+        .accessibilityLabel("Open \(summary.displayPeriodTitle) recap")
     }
 
     private var emptyStateCard: some View {
@@ -128,7 +133,7 @@ struct RecapPickerView: View {
                 .font(.system(size: 17, weight: .bold))
                 .foregroundStyle(AppTheme.textPrimary)
 
-            Text("Start logging expenses and income, and each month with activity will appear here as an interactive story.")
+            Text("Add an expense or income and your recap will appear here.")
                 .font(.system(size: 13))
                 .foregroundStyle(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)

@@ -56,7 +56,7 @@ struct RecapShareCard: View {
                             .tracking(4)
                             .foregroundStyle(Color(hex: "#4C9BFF"))
 
-                        Text("My \(data.monthName) with PaTrack")
+                        Text(data.isCurrentMonth ? "My \(data.monthName) so far with PaTrack" : "My \(data.monthName) with PaTrack")
                             .font(.system(size: 46, weight: .black, design: .rounded))
                             .foregroundStyle(.white)
                             .lineLimit(2)
@@ -65,20 +65,29 @@ struct RecapShareCard: View {
                     Spacer(minLength: 0)
                 }
 
-                // Hero Stat Card (Total Spent or Hidden-Amount Highlight)
+                // Hero Stat Card (Total Spent, Total Income, or Hidden-Amount Highlight)
+                let isIncomeOnly = data.totalSpent == .zero && data.totalIncome > .zero
                 VStack(alignment: .leading, spacing: 18) {
-                    Text(hideExactAmounts ? "SPENDING SNAPSHOT" : "TOTAL SPENT")
-                        .font(.system(size: 24, weight: .bold, design: .rounded))
-                        .tracking(3)
-                        .foregroundStyle(Color.white.opacity(0.68))
+                    Text(
+                        hideExactAmounts
+                            ? (isIncomeOnly ? "INCOME SNAPSHOT" : "SPENDING SNAPSHOT")
+                            : (isIncomeOnly ? "TOTAL INCOME" : "TOTAL SPENT")
+                    )
+                    .font(.system(size: 24, weight: .bold, design: .rounded))
+                    .tracking(3)
+                    .foregroundStyle(Color.white.opacity(0.68))
 
                     if hideExactAmounts {
-                        Text(RecapCopy.hiddenAmountSharePhrase(for: data))
-                            .font(.system(size: 56, weight: .black, design: .rounded))
-                            .foregroundStyle(.white)
-                            .fixedSize(horizontal: false, vertical: true)
+                        Text(
+                            isIncomeOnly
+                                ? "Pure income month in \(data.monthName)"
+                                : RecapCopy.hiddenAmountSharePhrase(for: data)
+                        )
+                        .font(.system(size: 56, weight: .black, design: .rounded))
+                        .foregroundStyle(.white)
+                        .fixedSize(horizontal: false, vertical: true)
 
-                        if let change = data.spentChangePercent {
+                        if !isIncomeOnly, let change = data.spentChangePercent {
                             let label = change < 0
                                 ? "Down \(abs(change))% vs last month"
                                 : (change > 0 ? "Up \(change)% vs last month" : "Same pace as last month")
@@ -86,6 +95,16 @@ struct RecapShareCard: View {
                                 .font(.system(size: 30, weight: .bold, design: .rounded))
                                 .foregroundStyle(change <= 0 ? Color(hex: "#34D399") : Color(hex: "#60A5FA"))
                         }
+                    } else if isIncomeOnly {
+                        Text(CurrencyFormatter.format(data.totalIncome))
+                            .font(.system(size: 86, weight: .black, design: .rounded).monospacedDigit())
+                            .foregroundStyle(Color(hex: "#34D399"))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+
+                        Text("No expenses logged — pure income month")
+                            .font(.system(size: 28, weight: .bold, design: .rounded))
+                            .foregroundStyle(Color.white.opacity(0.78))
                     } else {
                         Text(CurrencyFormatter.format(data.totalSpent))
                             .font(.system(size: 86, weight: .black, design: .rounded).monospacedDigit())
@@ -229,7 +248,7 @@ struct RecapShareCard: View {
                         .font(.system(size: 28, weight: .bold, design: .rounded))
                         .foregroundStyle(Color.white.opacity(0.75))
                     Spacer()
-                    Text(data.monthYearLabel)
+                    Text(data.displayPeriodTitle)
                         .font(.system(size: 26, weight: .semibold, design: .rounded))
                         .foregroundStyle(Color.white.opacity(0.55))
                 }

@@ -207,6 +207,19 @@ jobs:
             sleep 1
           done
 
+          # Reinstall on a clean store and capture minimal-data Recap slides (0 and 1)
+          xcrun simctl uninstall booted "$BUNDLE_ID" 2>/dev/null || true
+          xcrun simctl install booted "$APP_PATH"
+          for SLIDE in 0 1; do
+            echo "Capturing screen: recap-minimal (slide $SLIDE)"
+            xcrun simctl terminate booted "$BUNDLE_ID" 2>/dev/null || true
+            xcrun simctl launch booted "$BUNDLE_ID" -screen recap -recapSlide "$SLIDE" -loadMinimalData -noAnimation
+            sleep 4
+            xcrun simctl io booted screenshot "screenshots/recap-minimal-${SLIDE}.png"
+            xcrun simctl terminate booted "$BUNDLE_ID" 2>/dev/null || true
+            sleep 1
+          done
+
           ls -la screenshots
 
       - name: Upload screenshots artifact

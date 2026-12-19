@@ -17,6 +17,7 @@ enum LaunchScreen: String, CaseIterable, Hashable, Sendable {
 struct LaunchConfiguration: Equatable, Sendable {
     let initialScreen: LaunchScreen?
     let loadSampleData: Bool
+    let loadMinimalData: Bool
     let disableAnimations: Bool
     let recapSlideIndex: Int
 
@@ -25,11 +26,13 @@ struct LaunchConfiguration: Equatable, Sendable {
     init(
         initialScreen: LaunchScreen? = nil,
         loadSampleData: Bool = false,
+        loadMinimalData: Bool = false,
         disableAnimations: Bool = false,
         recapSlideIndex: Int = 0
     ) {
         self.initialScreen = initialScreen
         self.loadSampleData = loadSampleData
+        self.loadMinimalData = loadMinimalData
         self.disableAnimations = disableAnimations
         self.recapSlideIndex = max(0, recapSlideIndex)
     }
@@ -37,6 +40,7 @@ struct LaunchConfiguration: Equatable, Sendable {
     init(arguments: [String]) {
         var parsedScreen: LaunchScreen?
         var shouldLoadSampleData = false
+        var shouldLoadMinimalData = false
         var shouldDisableAnimations = false
         var parsedRecapSlide = 0
 
@@ -66,6 +70,10 @@ struct LaunchConfiguration: Equatable, Sendable {
                 shouldLoadSampleData = true
             }
 
+            if argument == "-loadMinimalData" {
+                shouldLoadMinimalData = true
+            }
+
             if argument == "-noAnimation" {
                 shouldDisableAnimations = true
             }
@@ -93,6 +101,7 @@ struct LaunchConfiguration: Equatable, Sendable {
 
         self.initialScreen = parsedScreen
         self.loadSampleData = shouldLoadSampleData
+        self.loadMinimalData = shouldLoadMinimalData
         self.disableAnimations = shouldDisableAnimations
         self.recapSlideIndex = parsedRecapSlide
     }

@@ -14,7 +14,9 @@ struct PaTrackApp: App {
         let configuration = LaunchConfiguration.current
         let container = PersistenceController.shared
 
-        if configuration.loadSampleData {
+        if configuration.loadMinimalData {
+            SeedData.seedMinimalDataIfEmpty(in: container.mainContext)
+        } else if configuration.loadSampleData {
             SeedData.seedSampleDataIfEmpty(in: container.mainContext)
         } else {
             SeedData.seedDefaultAccountsIfNeeded(in: container.mainContext)

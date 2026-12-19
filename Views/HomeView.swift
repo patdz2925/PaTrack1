@@ -21,7 +21,6 @@ struct HomeView: View {
     @State private var isShowingRemindersSheet: Bool = false
     @State private var isShowingHelpSheet: Bool = false
     @State private var activeRecapData: RecapMonthData? = nil
-    @State private var isShowingRecapStory: Bool = false
     @State private var editingExpenseOrIncome: Transaction? = nil
     @State private var editingTransfer: Transaction? = nil
     @State private var pendingDeleteTransaction: Transaction? = nil
@@ -181,8 +180,8 @@ struct HomeView: View {
         .sheet(isPresented: $isShowingHelpSheet) {
             HelpGuideSheet()
         }
-        .fullScreenCover(isPresented: $isShowingRecapStory) {
-            RecapStoryView(data: activeRecapData)
+        .fullScreenCover(item: $activeRecapData) { data in
+            RecapStoryView(data: data)
         }
         .confirmationDialog(
             TransactionDeletionHelper.confirmationTitle(for: pendingDeleteLinkInfo),
@@ -265,7 +264,6 @@ struct HomeView: View {
                     for: summary.monthStart,
                     transactions: transactions
                 )
-                isShowingRecapStory = true
             } label: {
                 HStack(spacing: 12) {
                     ZStack {

@@ -162,6 +162,113 @@ enum SeedData {
         seedSampleData(in: context)
     }
 
+    /// Used by the `-loadMinimalData` launch argument: populates only 4 transactions
+    /// in the current month (2 expenses in different categories, 1 income, 1 transfer)
+    /// with no previous-month data, no Utang, and no installments.
+    static func seedMinimalDataIfEmpty(
+        in context: ModelContext,
+        referenceDate: Date = Date(),
+        calendar: Calendar = .current
+    ) {
+        let accountsCount = (try? context.fetchCount(FetchDescriptor<Account>())) ?? 0
+        let transactionsCount = (try? context.fetchCount(FetchDescriptor<Transaction>())) ?? 0
+        let debtsCount = (try? context.fetchCount(FetchDescriptor<Debt>())) ?? 0
+        let installmentsCount = (try? context.fetchCount(FetchDescriptor<Installment>())) ?? 0
+
+        guard accountsCount == 0,
+              transactionsCount == 0,
+              debtsCount == 0,
+              installmentsCount == 0 else {
+            return
+        }
+
+        let cash = Account(
+            name: "Cash",
+            iconName: "banknote.fill",
+            colorHex: "#10B981",
+            initialBalance: CurrencyFormatter.decimal(from: "1000.00"),
+            isDefault: true,
+            sortOrder: 0,
+            createdAt: referenceDate
+        )
+        let gcash = Account(
+            name: "GCash",
+            iconName: "iphone",
+            colorHex: "#2F7DE1",
+            initialBalance: CurrencyFormatter.decimal(from: "2000.00"),
+            isDefault: false,
+            sortOrder: 1,
+            createdAt: referenceDate
+        )
+
+        context.insert(cash)
+        context.insert(gcash)
+
+        let minimalTransactions: [(Transaction, Account)] = [
+            (
+                Transaction(
+                    kind: .income,
+                    amount: CurrencyFormatter.decimal(from: "2500.00"),
+                    categoryRawValue: IncomeCategory.allowance.rawValue,
+                    title: "Weekly Allowance",
+                    note: "Allowance received",
+                    date: dateInCurrentMonth(daysBeforeToday: 2, referenceDate: referenceDate, calendar: calendar),
+                    accountNameSnapshot: gcash.name
+                ),
+                gcash
+            ),
+            (
+                Transaction(
+                    kind: .transfer,
+                    amount: CurrencyFormatter.decimal(from: "500.00"),
+                    categoryRawValue: "Transfer",
+                    title: "",
+                    note: "Cash out",
+                    date: dateInCurrentMonth(daysBeforeToday: 1, referenceDate: referenceDate, calendar: calendar),
+                    accountNameSnapshot: gcash.name,
+                    destinationAccountUUID: cash.uuid,
+                    destinationAccountName: cash.name
+                ),
+                gcash
+            ),
+            (
+                Transaction(
+                    kind: .expense,
+                    amount: CurrencyFormatter.decimal(from: "185.00"),
+                    categoryRawValue: ExpenseCategory.food.rawValue,
+                    title: "Lunch Meal",
+                    note: "Rice meal and drink",
+                    date: dateInCurrentMonth(daysBeforeToday: 1, referenceDate: referenceDate, calendar: calendar),
+                    accountNameSnapshot: cash.name
+                ),
+                cash
+            ),
+            (
+                Transaction(
+                    kind: .expense,
+                    amount: CurrencyFormatter.decimal(from: "65.00"),
+                    categoryRawValue: ExpenseCategory.transport.rawValue,
+                    title: "Commute Fare",
+                    note: "Jeepney and train",
+                    date: dateInCurrentMonth(daysBeforeToday: 0, referenceDate: referenceDate, calendar: calendar),
+                    accountNameSnapshot: cash.name
+                ),
+                cash
+            )
+        ]
+
+        for (transaction, account) in minimalTransactions {
+            context.insert(transaction)
+            transaction.account = account
+        }
+
+        do {
+            try context.save()
+        } catch {
+            assertionFailure("Failed to save minimal seed data: \(error)")
+        }
+    }
+
     static func seedSampleData(
         in context: ModelContext,
         referenceDate: Date = Date(),

@@ -159,7 +159,7 @@ struct RecapStoryView: View {
                     Text("PaTrack Recap")
                         .font(.system(size: 13, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
-                    Text(data.monthYearLabel)
+                    Text(data.displayPeriodTitle)
                         .font(.system(size: 11, weight: .medium, design: .rounded))
                         .foregroundStyle(Color.white.opacity(0.72))
                 }
@@ -265,7 +265,7 @@ struct RecapStoryView: View {
             }
 
             VStack(spacing: 6) {
-                Text("YOUR \(data.monthName.uppercased())")
+                Text(data.isCurrentMonth ? "YOUR \(data.monthName.uppercased()) SO FAR" : "YOUR \(data.monthName.uppercased())")
                     .font(.system(size: 16, weight: .heavy, design: .rounded))
                     .tracking(4)
                     .foregroundStyle(Color(hex: "#4C9BFF"))
@@ -669,97 +669,152 @@ struct RecapStoryView: View {
         .allowsHitTesting(false)
     }
 
-    // Slide 5: Money In vs Money Out
+    // Slide 5: Money In vs Money Out (or Income-only when no expenses logged)
+    @ViewBuilder
     private func moneyFlowSlide(data: RecapMonthData) -> some View {
-        let maxFlow = max(data.totalIncome, data.totalSpent)
-        let incomeRatio: Double = {
-            guard maxFlow > .zero else { return 0.1 }
-            let raw = NSDecimalNumber(decimal: data.totalIncome).dividing(by: NSDecimalNumber(decimal: maxFlow)).doubleValue
-            return raw.isFinite ? min(max(raw, 0.08), 1.0) : 0.1
-        }()
-        let spentRatio: Double = {
-            guard maxFlow > .zero else { return 0.1 }
-            let raw = NSDecimalNumber(decimal: data.totalSpent).dividing(by: NSDecimalNumber(decimal: maxFlow)).doubleValue
-            return raw.isFinite ? min(max(raw, 0.08), 1.0) : 0.1
-        }()
-        let barsGrown = skipAnimations || slideVisualProgress >= 0.18
-
-        return VStack(spacing: 22) {
-            RecapSlamWord(
-                text: "IN VS OUT",
-                triggerID: slideTriggerID,
-                fontSize: 44,
-                color: .white,
-                delay: 0.06
-            )
-
-            // Growing Vertical Bars
-            HStack(alignment: .bottom, spacing: 28) {
-                VStack(spacing: 10) {
-                    Text(CurrencyFormatter.formatCompact(data.totalIncome))
-                        .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(Color(hex: "#34D399"))
-
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(hex: "#34D399"), Color(hex: "#059669")],
-                                startPoint: .top,
-                                endPoint: .bottom
+        if data.totalSpent == .zero && data.totalIncome > .zero {
+            VStack(spacing: 22) {
+                RecapHeroMotion(style: .coinFlip, isActive: !isPaused) {
+                    ZStack {
+                        Circle()
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: "#34D399"), Color(hex: "#059669")],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
                             )
-                        )
-                        .frame(width: 94, height: barsGrown ? max(28, CGFloat(incomeRatio) * 185) : 12)
-                        .animation(.spring(response: 0.72, dampingFraction: 0.72), value: barsGrown)
+                            .frame(width: 82, height: 82)
 
-                    Text("Money In")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
+                        Image(systemName: "arrow.down.left")
+                            .font(.system(size: 34, weight: .black))
+                            .foregroundStyle(.white)
+                    }
+                    .shadow(color: Color(hex: "#34D399").opacity(0.45), radius: 18, x: 0, y: 8)
                 }
 
-                VStack(spacing: 10) {
-                    Text(CurrencyFormatter.formatCompact(data.totalSpent))
-                        .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(Color(hex: "#FB7185"))
+                RecapSlamWord(
+                    text: "MONEY IN",
+                    triggerID: slideTriggerID,
+                    fontSize: 42,
+                    color: .white,
+                    delay: 0.06
+                )
 
-                    RoundedRectangle(cornerRadius: 20, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(hex: "#FB7185"), Color(hex: "#E11D48")],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                        )
-                        .frame(width: 94, height: barsGrown ? max(28, CGFloat(spentRatio) * 185) : 12)
-                        .animation(.spring(response: 0.72, dampingFraction: 0.72).delay(0.12), value: barsGrown)
+                RecapOdometerAmount(
+                    amount: data.totalIncome,
+                    triggerID: slideTriggerID,
+                    fontSize: 54,
+                    textColor: Color(hex: "#34D399"),
+                    delay: 0.20
+                )
 
-                    Text("Money Out")
-                        .font(.system(size: 14, weight: .bold, design: .rounded))
-                        .foregroundStyle(.white)
-                }
+                Text("No expenses logged — pure income month!")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(Color(hex: "#34D399"))
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 9)
+                    .background(Capsule().fill(Color.white.opacity(0.12)))
+
+                RecapStaggeredText(
+                    text: RecapCopy.moneyFlowCaption(for: data),
+                    triggerID: slideTriggerID,
+                    fontSize: 19,
+                    baseDelay: 0.38
+                )
             }
-            .frame(height: 245, alignment: .bottom)
+            .allowsHitTesting(false)
+        } else {
+            let maxFlow = max(data.totalIncome, data.totalSpent)
+            let incomeRatio: Double = {
+                guard maxFlow > .zero else { return 0.1 }
+                let raw = NSDecimalNumber(decimal: data.totalIncome).dividing(by: NSDecimalNumber(decimal: maxFlow)).doubleValue
+                return raw.isFinite ? min(max(raw, 0.08), 1.0) : 0.1
+            }()
+            let spentRatio: Double = {
+                guard maxFlow > .zero else { return 0.1 }
+                let raw = NSDecimalNumber(decimal: data.totalSpent).dividing(by: NSDecimalNumber(decimal: maxFlow)).doubleValue
+                return raw.isFinite ? min(max(raw, 0.08), 1.0) : 0.1
+            }()
+            let barsGrown = skipAnimations || slideVisualProgress >= 0.18
 
-            // Net Pill
-            let isPositive = data.netAmount >= .zero
-            Text(
-                isPositive
-                    ? "Net +\(CurrencyFormatter.format(data.netAmount))"
-                    : "Net -\(CurrencyFormatter.format(CurrencyFormatter.nonNegative(data.netAmount)))"
-            )
-            .font(.system(size: 16, weight: .heavy, design: .rounded).monospacedDigit())
-            .foregroundStyle(isPositive ? Color(hex: "#34D399") : Color(hex: "#FDA4AF"))
-            .padding(.horizontal, 18)
-            .padding(.vertical, 10)
-            .background(Capsule().fill(Color.white.opacity(0.12)))
+            VStack(spacing: 22) {
+                RecapSlamWord(
+                    text: "IN VS OUT",
+                    triggerID: slideTriggerID,
+                    fontSize: 44,
+                    color: .white,
+                    delay: 0.06
+                )
 
-            RecapStaggeredText(
-                text: RecapCopy.moneyFlowCaption(for: data),
-                triggerID: slideTriggerID,
-                fontSize: 19,
-                baseDelay: 0.40
-            )
+                // Growing Vertical Bars
+                HStack(alignment: .bottom, spacing: 28) {
+                    VStack(spacing: 10) {
+                        Text(CurrencyFormatter.formatCompact(data.totalIncome))
+                            .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(Color(hex: "#34D399"))
+
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: "#34D399"), Color(hex: "#059669")],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .frame(width: 94, height: barsGrown ? max(28, CGFloat(incomeRatio) * 185) : 12)
+                            .animation(.spring(response: 0.72, dampingFraction: 0.72), value: barsGrown)
+
+                        Text("Money In")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                    }
+
+                    VStack(spacing: 10) {
+                        Text(CurrencyFormatter.formatCompact(data.totalSpent))
+                            .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(Color(hex: "#FB7185"))
+
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: "#FB7185"), Color(hex: "#E11D48")],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                            .frame(width: 94, height: barsGrown ? max(28, CGFloat(spentRatio) * 185) : 12)
+                            .animation(.spring(response: 0.72, dampingFraction: 0.72).delay(0.12), value: barsGrown)
+
+                        Text("Money Out")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                    }
+                }
+                .frame(height: 245, alignment: .bottom)
+
+                // Net Pill
+                let isPositive = data.netAmount >= .zero
+                Text(
+                    isPositive
+                        ? "Net +\(CurrencyFormatter.format(data.netAmount))"
+                        : "Net -\(CurrencyFormatter.format(CurrencyFormatter.nonNegative(data.netAmount)))"
+                )
+                .font(.system(size: 16, weight: .heavy, design: .rounded).monospacedDigit())
+                .foregroundStyle(isPositive ? Color(hex: "#34D399") : Color(hex: "#FDA4AF"))
+                .padding(.horizontal, 18)
+                .padding(.vertical, 10)
+                .background(Capsule().fill(Color.white.opacity(0.12)))
+
+                RecapStaggeredText(
+                    text: RecapCopy.moneyFlowCaption(for: data),
+                    triggerID: slideTriggerID,
+                    fontSize: 19,
+                    baseDelay: 0.40
+                )
+            }
+            .allowsHitTesting(false)
         }
-        .allowsHitTesting(false)
     }
 
     // Slide 6: Logging Streak
@@ -822,7 +877,7 @@ struct RecapStoryView: View {
             }
 
             RecapSlamWord(
-                text: "THAT'S \(data.monthName.uppercased())!",
+                text: data.isCurrentMonth ? "\(data.monthName.uppercased()) SO FAR" : "THAT'S \(data.monthName.uppercased())!",
                 triggerID: slideTriggerID,
                 fontSize: 40,
                 color: .white,
@@ -832,7 +887,11 @@ struct RecapStoryView: View {
             VStack(spacing: 12) {
                 summaryRow(label: "Money Vibe", value: data.personalityTitle)
                 Divider().background(Color.white.opacity(0.16))
-                summaryRow(label: "Total Spent", value: CurrencyFormatter.format(data.totalSpent))
+                if data.totalSpent == .zero && data.totalIncome > .zero {
+                    summaryRow(label: "Total Income", value: CurrencyFormatter.format(data.totalIncome))
+                } else {
+                    summaryRow(label: "Total Spent", value: CurrencyFormatter.format(data.totalSpent))
+                }
                 Divider().background(Color.white.opacity(0.16))
                 summaryRow(
                     label: "Best Streak",
@@ -905,7 +964,7 @@ struct RecapStoryView: View {
                     .font(.system(size: 22, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
 
-                Text("Log a few expenses or income entries first, and PaTrack will build your monthly story automatically.")
+                Text("Add an expense or income and your recap will appear here.")
                     .font(.system(size: 14))
                     .foregroundStyle(Color.white.opacity(0.72))
                     .multilineTextAlignment(.center)
