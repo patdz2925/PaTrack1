@@ -33,6 +33,7 @@ struct UtangInstallmentsView: View {
     @State private var pendingDeleteInstallment: Installment? = nil
     @State private var pendingUndoInstallment: Installment? = nil
     @State private var chartAddKind: ChartAddKindWrapper? = nil
+    @State private var isShowingTotalIOweSheet: Bool = false
     @State private var saveErrorMessage: String? = nil
 
     private struct ChartAddKindWrapper: Identifiable {
@@ -64,6 +65,16 @@ struct UtangInstallmentsView: View {
             return partial + debt.remainingBalance
         }
         return CurrencyFormatter.rounded(sum)
+    }
+
+    private var payLaterOwed: Decimal {
+        BalanceCalculator.totalCreditLineOwed(accounts: accounts, transactions: transactions)
+    }
+
+    /// Combined total owed: remaining Utang I owe + PayLater credit-line balance owed
+    /// (PayLater installment plans are already part of PayLater owed and are not double-counted).
+    private var combinedTotalIOwe: Decimal {
+        CurrencyFormatter.rounded(totalIOweRemaining + payLaterOwed)
     }
 
     private var totalOwedToMeRemaining: Decimal {
@@ -158,6 +169,14 @@ struct UtangInstallmentsView: View {
         }
         .sheet(item: $chartAddKind) { wrapper in
             AddTransactionSheet(initialKind: wrapper.kind)
+        }
+        .sheet(isPresented: $isShowingTotalIOweSheet) {
+            TotalIOweBreakdownSheet(
+                utangOwed: totalIOweRemaining,
+                payLaterOwed: payLaterOwed,
+                debts: debts,
+                installments: installments
+            )
         }
         .confirmationDialog(
             "Delete utang?",
@@ -264,36 +283,58 @@ struct UtangInstallmentsView: View {
     }
 
     private var utangSummaryPair: some View {
-        HStack(spacing: 10) {
-            summaryStatCard(
-                label: "I owe",
-                value: CurrencyFormatter.format(totalIOweRemaining),
-                valueColor: AppTheme.textPrimary
-            )
+        HStack(alignment: .top, spacing: 10) {
+            Button {
+                Haptics.impactLight()
+                isShowingTotalIOweSheet = true
+            } label: {
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(spacing: 4) {
+                        Text("Total I owe")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .lineLimit(1)
 
-            summaryStatCard(
-                label: "Owed to me",
-                value: CurrencyFormatter.format(totalOwedToMeRemaining),
-                valueColor: AppTheme.success
-            )
+                        Spacer(minLength: 2)
+
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(AppTheme.textTertiary)
+                    }
+
+                    Text(CurrencyFormatter.format(combinedTotalIOwe))
+                        .font(.system(size: 15, weight: .bold).monospacedDigit())
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+
+                    Text("Utang \(CurrencyFormatter.format(totalIOweRemaining)) · PayLater \(CurrencyFormatter.format(payLaterOwed))")
+                        .font(.system(size: 10, weight: .medium).monospacedDigit())
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .lineLimit(2)
+                        .minimumScaleFactor(0.8)
+                }
+                .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
+                .glassCard(cornerRadius: 20, padding: 14)
+            }
+            .buttonStyle(ScalePressButtonStyle(pressedScale: 0.97))
+            .accessibilityLabel("Total I owe breakdown")
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Owed to me")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .lineLimit(1)
+
+                Text(CurrencyFormatter.format(totalOwedToMeRemaining))
+                    .font(.system(size: 15, weight: .bold).monospacedDigit())
+                    .foregroundStyle(AppTheme.success)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .frame(maxWidth: .infinity, minHeight: 74, alignment: .topLeading)
+            .glassCard(cornerRadius: 20, padding: 14)
         }
-    }
-
-    private func summaryStatCard(label: String, value: String, valueColor: Color) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(label)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(AppTheme.textSecondary)
-                .lineLimit(1)
-
-            Text(value)
-                .font(.system(size: 14, weight: .bold).monospacedDigit())
-                .foregroundStyle(valueColor)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard(cornerRadius: 20, padding: 14)
     }
 
     // MARK: - Main Segmented Control
@@ -817,6 +858,209 @@ struct UtangInstallmentsView: View {
         } catch {
             saveErrorMessage = error.localizedDescription
         }
+    }
+}
+
+// MARK: - Total I Owe Breakdown Sheet
+
+private struct TotalIOweBreakdownSheet: View {
+    @Environment(\.dismiss) private var dismiss
+
+    let utangOwed: Decimal
+    let payLaterOwed: Decimal
+    let debts: [Debt]
+    let installments: [Installment]
+
+    private struct UpcomingDueItem: Identifiable {
+        let id: String
+        let title: String
+        let subtitle: String
+        let amount: Decimal
+        let dueDate: Date
+        let isOverdue: Bool
+        let iconName: String
+    }
+
+    private var combinedTotal: Decimal {
+        CurrencyFormatter.rounded(utangOwed + payLaterOwed)
+    }
+
+    private var upcomingPayments: [UpcomingDueItem] {
+        var items: [UpcomingDueItem] = []
+
+        for plan in installments where plan.paidWithPayLater && !plan.isCompleted {
+            guard let nextDue = plan.nextDueDate() else { continue }
+            let overdue = plan.isOverdue()
+            let feeNote = plan.safeMonthlyFee > .zero
+                ? " · +\(CurrencyFormatter.format(plan.safeMonthlyFee)) fee"
+                : ""
+            items.append(
+                UpcomingDueItem(
+                    id: "plan-\(plan.uuid.uuidString)",
+                    title: plan.itemName,
+                    subtitle: "PayLater · \(plan.progressText)\(feeNote)",
+                    amount: plan.nextPaymentTotalWithFee,
+                    dueDate: nextDue,
+                    isOverdue: overdue,
+                    iconName: "creditcard.fill"
+                )
+            )
+        }
+
+        for debt in debts where debt.direction == .iOwe && !debt.isPaidOff {
+            guard let dueDate = debt.dueDate else { continue }
+            items.append(
+                UpcomingDueItem(
+                    id: "debt-\(debt.uuid.uuidString)",
+                    title: debt.personName,
+                    subtitle: "Utang (I owe)",
+                    amount: debt.remainingBalance,
+                    dueDate: dueDate,
+                    isOverdue: debt.isOverdue(),
+                    iconName: debt.direction.iconName
+                )
+            )
+        }
+
+        return items.sorted { lhs, rhs in
+            if lhs.isOverdue != rhs.isOverdue {
+                return lhs.isOverdue && !rhs.isOverdue
+            }
+            if lhs.dueDate != rhs.dueDate {
+                return lhs.dueDate < rhs.dueDate
+            }
+            return lhs.title < rhs.title
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            GlassBackground()
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 16) {
+                    HStack {
+                        RoundIconButton(systemName: "xmark", accessibilityLabel: "Close") {
+                            dismiss()
+                        }
+                        Spacer()
+                        Text("Total I Owe")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Spacer()
+                        Color.clear.frame(width: 44, height: 44)
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Combined Remaining Balance")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(AppTheme.textSecondary)
+
+                        Text(CurrencyFormatter.format(combinedTotal))
+                            .font(.system(size: 32, weight: .bold).monospacedDigit())
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.65)
+
+                        Divider()
+
+                        HStack {
+                            Label("Utang (I owe)", systemImage: "person.2.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Spacer()
+                            Text(CurrencyFormatter.format(utangOwed))
+                                .font(.system(size: 14, weight: .bold).monospacedDigit())
+                                .foregroundStyle(AppTheme.textPrimary)
+                        }
+
+                        HStack {
+                            Label("TikTok PayLater", systemImage: "creditcard.fill")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Spacer()
+                            Text(CurrencyFormatter.format(payLaterOwed))
+                                .font(.system(size: 14, weight: .bold).monospacedDigit())
+                                .foregroundStyle(AppTheme.textPrimary)
+                        }
+
+                        Text("PayLater installment plans are included in the PayLater balance and are not counted twice.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                    .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Next payments due")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(AppTheme.textPrimary)
+
+                        if upcomingPayments.isEmpty {
+                            HStack(spacing: 10) {
+                                Image(systemName: "checkmark.circle.fill")
+                                    .foregroundStyle(AppTheme.success)
+                                Text("No upcoming due dates from Utang or PayLater plans.")
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(AppTheme.textSecondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .opaqueGlassCard(cornerRadius: 18, padding: 16)
+                        } else {
+                            VStack(spacing: 10) {
+                                ForEach(upcomingPayments) { item in
+                                    let tint: Color = item.isOverdue ? AppTheme.danger : AppTheme.accent
+                                    HStack(spacing: 12) {
+                                        ZStack {
+                                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                                .fill(tint.opacity(0.14))
+                                                .frame(width: 40, height: 40)
+                                            Image(systemName: item.iconName)
+                                                .font(.system(size: 15, weight: .semibold))
+                                                .foregroundStyle(tint)
+                                        }
+
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(item.title)
+                                                .font(.system(size: 14, weight: .semibold))
+                                                .foregroundStyle(AppTheme.textPrimary)
+                                                .lineLimit(1)
+
+                                            Text(item.subtitle)
+                                                .font(.system(size: 12))
+                                                .foregroundStyle(AppTheme.textSecondary)
+                                                .lineLimit(1)
+                                        }
+
+                                        Spacer(minLength: 6)
+
+                                        VStack(alignment: .trailing, spacing: 2) {
+                                            Text(CurrencyFormatter.format(item.amount))
+                                                .font(.system(size: 14, weight: .bold).monospacedDigit())
+                                                .foregroundStyle(item.isOverdue ? AppTheme.danger : AppTheme.textPrimary)
+                                                .lineLimit(1)
+                                                .minimumScaleFactor(0.75)
+
+                                            Text(
+                                                item.isOverdue
+                                                    ? "Overdue · \(item.dueDate.formatted(.dateTime.month(.abbreviated).day()))"
+                                                    : "Due \(item.dueDate.formatted(.dateTime.month(.abbreviated).day()))"
+                                            )
+                                            .font(.system(size: 11, weight: item.isOverdue ? .bold : .medium))
+                                            .foregroundStyle(item.isOverdue ? AppTheme.danger : AppTheme.textSecondary)
+                                        }
+                                    }
+                                    .opaqueGlassCard(cornerRadius: 18, padding: 14)
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, AppTheme.screenHorizontalPadding)
+                .padding(.top, 14)
+                .padding(.bottom, 24)
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

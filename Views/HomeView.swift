@@ -46,6 +46,18 @@ struct HomeView: View {
         BalanceCalculator.totalCreditLineOwed(accounts: accounts, transactions: transactions)
     }
 
+    private var utangIOweRemaining: Decimal {
+        let sum = debts.reduce(Decimal.zero) { partial, debt in
+            guard debt.direction == .iOwe, !debt.isPaidOff else { return partial }
+            return partial + debt.remainingBalance
+        }
+        return CurrencyFormatter.rounded(sum)
+    }
+
+    private var totalIOweCombined: Decimal {
+        CurrencyFormatter.rounded(utangIOweRemaining + payLaterOwed)
+    }
+
     private var payLaterAvailable: Decimal {
         let sum = activeCreditLineAccounts.reduce(Decimal.zero) { partial, account in
             partial + BalanceCalculator.creditLineAvailable(for: account, transactions: transactions)
@@ -104,6 +116,10 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
                     if !activeCreditLineAccounts.isEmpty {
                         payLaterOwedCard
+                    }
+
+                    if totalIOweCombined > .zero {
+                        totalIOweLine
                     }
 
                     quickActionsRow
@@ -280,6 +296,39 @@ struct HomeView: View {
             }
         }
         .glassCard(cornerRadius: 20, padding: 14)
+    }
+
+    private var totalIOweLine: some View {
+        HStack(spacing: 8) {
+            Text("Total I owe")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(AppTheme.textSecondary)
+
+            Text("·")
+                .foregroundStyle(AppTheme.textTertiary)
+
+            Text(
+                isBalanceHidden
+                    ? "Utang \(CurrencyFormatter.masked()) · PayLater \(CurrencyFormatter.masked())"
+                    : "Utang \(CurrencyFormatter.format(utangIOweRemaining)) · PayLater \(CurrencyFormatter.format(payLaterOwed))"
+            )
+            .font(.system(size: 11, weight: .medium).monospacedDigit())
+            .foregroundStyle(AppTheme.textTertiary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+
+            Spacer(minLength: 6)
+
+            Text(isBalanceHidden ? CurrencyFormatter.masked() : CurrencyFormatter.format(totalIOweCombined))
+                .font(.system(size: 13, weight: .bold).monospacedDigit())
+                .foregroundStyle(AppTheme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .contentTransition(.numericText())
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .glassCardSurface(cornerRadius: 16)
     }
 
     // MARK: - Quick Actions
