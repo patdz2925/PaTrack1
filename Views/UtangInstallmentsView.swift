@@ -839,6 +839,7 @@ struct UtangInstallmentsView: View {
         modelContext.delete(debt)
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
         } catch {
             saveErrorMessage = error.localizedDescription
@@ -850,6 +851,7 @@ struct UtangInstallmentsView: View {
         modelContext.delete(installment)
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
         } catch {
             saveErrorMessage = error.localizedDescription

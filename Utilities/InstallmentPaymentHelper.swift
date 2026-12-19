@@ -298,5 +298,6 @@ enum InstallmentPaymentHelper {
         }
 
         try context.save()
+        NotificationScheduler.shared.scheduleDebouncedRebuild()
     }
 }

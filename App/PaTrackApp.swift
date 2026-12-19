@@ -3,10 +3,14 @@ import SwiftUI
 
 @main
 struct PaTrackApp: App {
+    @Environment(\.scenePhase) private var scenePhase
+
     private let modelContainer: ModelContainer
     private let launchConfiguration: LaunchConfiguration
 
     init() {
+        NotificationScheduler.shared.configureDelegate()
+
         let configuration = LaunchConfiguration.current
         let container = PersistenceController.shared
 
@@ -26,7 +30,18 @@ struct PaTrackApp: App {
             ContentView(initialScreen: launchConfiguration.initialScreen)
                 .preferredColorScheme(.light)
                 .environment(\.paTrackAnimationsDisabled, launchConfiguration.disableAnimations)
+                .task {
+                    await NotificationScheduler.shared.rebuild(using: modelContainer)
+                }
         }
         .modelContainer(modelContainer)
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                let container = modelContainer
+                Task.detached(priority: .utility) {
+                    await NotificationScheduler.shared.rebuild(using: container)
+                }
+            }
+        }
     }
 }

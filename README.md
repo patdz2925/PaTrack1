@@ -39,6 +39,15 @@ The app supports three optional launch arguments for automated screenshot captur
 - `installments` — Progress screen scrolled to the Installments tab (progress bars, overdue highlights, Mark as paid confirm sheet, and Undo last payment)
 - `more` — More screen with offline Backup & Restore (`Export CSV`, `Export JSON`, `Import JSON backup` merge by ID, and last export timestamp)
 
+## Local Due-Date Notifications (Offline)
+
+From **More -> Notifications** (`Utilities/NotificationScheduler.swift`, `Views/NotificationSettingsView.swift`), you can enable on-device local notifications using `UserNotifications` — no push capabilities, no entitlements, and no server required:
+
+- **Permission on demand**: Permission is requested only when you turn notifications on (or tap **Send test notification**), never at app launch. If denied, the screen shows a shortcut to open iOS Settings for PaTrack.
+- **Sources**: Unpaid installments (including TikTok PayLater plans using the full monthly payment), TikTok PayLater monthly bill summary on its due day, and Utang with due dates (distinct wording for `"Pay <person>"` vs `"<person> should pay you back"`).
+- **Timing & privacy**: Toggleable **1 day before** and **On the due day** reminders at a chosen time (default `9:00 AM`), an optional daily **"Log your expenses"** check-in (default off, `8:00 PM`), **Hide amounts in notifications** (default **ON** so no peso figures appear on the lock screen), foreground banner display, and a **Send test notification** button (fires in 5 seconds).
+- **Refresh window & sideloading note**: Reminders are scheduled locally for the next **45 days** (sorted soonest first, capped at 60 pending notifications under iOS's 64 limit) and rebuild automatically on launch, when returning to the app, and ~2 seconds after saving changes. Open PaTrack at least once every **2 to 3 weeks** so upcoming reminders stay refreshed — and note that when sideloading with a free Apple ID, the app itself must be renewed every **7 days**.
+
 ## Backup, Export & Restore (Offline)
 
 From the **More** tab:

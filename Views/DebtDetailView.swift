@@ -381,6 +381,7 @@ struct DebtDetailView: View {
 
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
         } catch {
             saveErrorMessage = error.localizedDescription
@@ -653,6 +654,7 @@ private struct AddRepaymentSheet: View {
 
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.notifySuccess()
             dismiss()
         } catch {

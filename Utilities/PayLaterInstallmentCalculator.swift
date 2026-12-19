@@ -134,7 +134,7 @@ enum PayLaterInstallmentCalculator {
         let safePaid = min(max(0, paidCount), safeMonths)
         let safeMonthly = monthlyPaymentTotal > .zero ? roundHalfUp2(monthlyPaymentTotal) : .zero
 
-        guard safePaid < safeMonths, safePrice > .zero else {
+        guard safePaid < safeMonths && safePrice > .zero else {
             return PayLaterPaymentSplit(principalAmount: .zero, interestAmount: .zero, totalPayment: .zero)
         }
 

@@ -460,6 +460,7 @@ struct TransferSheet: View {
 
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
             dismiss()
         } catch {

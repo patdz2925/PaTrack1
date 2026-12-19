@@ -290,6 +290,7 @@ enum BackupImporter {
         }
 
         try context.save()
+        NotificationScheduler.shared.scheduleDebouncedRebuild()
 
         return ImportSummary(
             accountsImported: accountsImported,

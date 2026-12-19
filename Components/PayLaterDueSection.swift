@@ -428,6 +428,7 @@ struct PayAllPayLaterDueSheet: View {
             }
 
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.notifySuccess()
             dismiss()
         } catch {

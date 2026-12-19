@@ -11,7 +11,10 @@ struct MoreView: View {
     @Query(sort: \Installment.createdAt, order: .reverse) private var installments: [Installment]
 
     @AppStorage("PaTrack.lastExportISOString") private var lastExportISOString: String = ""
+    @AppStorage(NotificationPreferences.enabledKey) private var notificationsEnabled: Bool = false
+    @AppStorage(NotificationPreferences.dueReminderMinutesKey) private var dueReminderMinutes: Int = NotificationPreferences.defaultDueReminderMinutes
 
+    @State private var isShowingNotificationsSettings: Bool = false
     @State private var sharePayload: ShareSheetPayload? = nil
     @State private var isShowingFileImporter: Bool = false
     @State private var pendingBackupImport: BackupImporter.PendingBackup? = nil
@@ -43,6 +46,8 @@ struct MoreView: View {
                     .foregroundStyle(AppTheme.textPrimary)
                     .padding(.top, 8)
 
+                notificationsSection
+
                 backupSection
 
                 shortcutGuideCard
@@ -54,6 +59,9 @@ struct MoreView: View {
             .padding(.bottom, AppTheme.floatingTabBarClearance)
         }
         .background(GlassBackground())
+        .sheet(isPresented: $isShowingNotificationsSettings) {
+            NotificationSettingsView()
+        }
         .sheet(item: $sharePayload) { payload in
             ActivityShareSheet(activityItems: payload.items) { completed in
                 if completed {
@@ -119,6 +127,58 @@ struct MoreView: View {
             }
         } message: {
             Text(backupErrorMessage ?? "An unexpected error occurred.")
+        }
+    }
+
+    // MARK: - Notifications Section
+
+    private var notificationsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Reminders")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(AppTheme.textSecondary)
+
+            Button {
+                Haptics.impactLight()
+                isShowingNotificationsSettings = true
+            } label: {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color(hex: "#8B5CF6").opacity(0.14))
+                            .frame(width: 44, height: 44)
+
+                        Image(systemName: notificationsEnabled ? "bell.badge.fill" : "bell.fill")
+                            .font(.system(size: 18, weight: .semibold))
+                            .foregroundStyle(Color(hex: "#8B5CF6"))
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Notifications")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+
+                        Text(
+                            notificationsEnabled
+                                ? "On · Due reminders at \(NotificationPreferences.formattedTime(forMinutes: dueReminderMinutes))"
+                                : "Off · Local alerts for bills, PayLater & Utang"
+                        )
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    }
+
+                    Spacer(minLength: 6)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+            }
+            .buttonStyle(ScalePressButtonStyle(pressedScale: 0.98))
+            .glassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
+            .accessibilityLabel("Notification settings")
         }
     }
 

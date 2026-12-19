@@ -136,5 +136,6 @@ enum TransactionDeletionHelper {
         // 3. Delete the transaction (for transfers, this removes the full transfer across both accounts)
         context.delete(transaction)
         try context.save()
+        NotificationScheduler.shared.scheduleDebouncedRebuild()
     }
 }

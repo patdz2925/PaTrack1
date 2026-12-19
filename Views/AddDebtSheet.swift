@@ -305,6 +305,7 @@ struct AddDebtSheet: View {
 
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
             dismiss()
         } catch {
@@ -322,6 +323,7 @@ struct AddDebtSheet: View {
         modelContext.delete(existing)
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
             dismiss()
             onDeleted?()

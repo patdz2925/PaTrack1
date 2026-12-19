@@ -637,6 +637,7 @@ struct AccountsView: View {
         account.isArchived.toggle()
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
         } catch {
             account.isArchived = previousState
@@ -649,6 +650,7 @@ struct AccountsView: View {
         modelContext.delete(account)
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
         } catch {
             saveErrorMessage = error.localizedDescription
@@ -799,6 +801,7 @@ private struct EditCreditLineSheet: View {
 
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
             dismiss()
         } catch {
@@ -1026,6 +1029,7 @@ private struct AddAccountSheet: View {
         modelContext.insert(account)
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
             dismiss()
         } catch {
@@ -1127,6 +1131,7 @@ private struct RenameAccountSheet: View {
         account.name = trimmedName
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
             dismiss()
         } catch {

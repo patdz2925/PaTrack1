@@ -887,6 +887,7 @@ struct AddInstallmentSheet: View {
 
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
             dismiss()
         } catch {
@@ -907,6 +908,7 @@ struct AddInstallmentSheet: View {
         modelContext.delete(existing)
         do {
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.impactLight()
             dismiss()
         } catch {
@@ -1174,6 +1176,7 @@ struct MarkInstallmentPaidSheet: View {
                 in: modelContext
             )
             try modelContext.save()
+            NotificationScheduler.shared.scheduleDebouncedRebuild()
             Haptics.notifySuccess()
             dismiss()
         } catch {
