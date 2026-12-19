@@ -17,12 +17,18 @@ The app supports two optional launch arguments for automated screenshot capture 
 - `transactions` — Full Transactions list grouped by day with search, kind/account filters, tap to edit, and swipe to delete
 - `accounts` — Accounts screen with live balances, add/rename/archive/delete management, and Cash/GCash protection
 - `progress` — Progress tab placeholder (with live Spent, Income, and Overdue summary cards)
-- `more` — More tab placeholder (export & quick-add previews)
+- `more` — More screen with offline Backup & Export (`Export CSV` for transactions & accounts, `Export JSON` full backup via iOS Share Sheet, and last export timestamp)
 
 #### Planned for upcoming phases (accepted by `-screen`, added to `screenshots.yml` as built)
 - `analytics`
 - `utang`
 - `installments`
+
+## Backup & Export (Offline)
+
+From the **More** tab:
+- **Export CSV** creates two RFC 4180-escaped UTF-8 files in the temporary directory (`PaTrack-transactions-YYYY-MM-DD.csv` and `PaTrack-accounts-YYYY-MM-DD.csv`) with plain `Decimal` amounts (no peso symbol) and ISO 8601 dates, then opens the iOS Share Sheet.
+- **Export JSON** creates `PaTrack-backup-YYYY-MM-DD.json` containing a schema `version`, `exportedAt` timestamp, accounts, transactions, debts with repayments, and installments with all `Decimal` values serialized as strings to avoid precision loss.
 
 ## GitHub Actions Screenshot Previews
 

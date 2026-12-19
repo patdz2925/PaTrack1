@@ -67,7 +67,7 @@ struct ContentView: View {
         case .progress:
             ProgressPlaceholderView()
         case .more:
-            MorePlaceholderView()
+            MoreView()
         }
     }
 

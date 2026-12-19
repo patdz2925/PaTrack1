@@ -44,12 +44,29 @@ struct ProgressPlaceholderView: View {
                     )
                 }
 
-                PlaceholderInfoCard(
-                    iconName: "chart.xyaxis.line",
-                    iconColor: AppTheme.accent,
-                    title: "Analytics, Utang & Installments",
-                    subtitle: "The monthly spending area chart arrives in Phase 5, followed by Utang and installment tracking in Phase 6."
-                )
+                VStack(alignment: .leading, spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(AppTheme.accent.opacity(0.13))
+                            .frame(width: 44, height: 44)
+
+                        Image(systemName: "chart.xyaxis.line")
+                            .font(.system(size: 19, weight: .semibold))
+                            .foregroundStyle(AppTheme.accent)
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Analytics, Utang & Installments")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+
+                        Text("The monthly spending area chart arrives in Phase 5, followed by Utang and installment tracking in Phase 6.")
+                            .font(.system(size: 14, weight: .regular))
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 20)
             }
             .padding(.horizontal, AppTheme.screenHorizontalPadding)
             .padding(.top, 12)
@@ -75,88 +92,7 @@ struct ProgressPlaceholderView: View {
     }
 }
 
-struct MorePlaceholderView: View {
-    var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
-                Text("More")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(AppTheme.textPrimary)
-                    .padding(.top, 8)
-
-                PlaceholderInfoCard(
-                    iconName: "square.and.arrow.up.fill",
-                    iconColor: AppTheme.accent,
-                    title: "Backup & Export",
-                    subtitle: "Export all accounts, transactions, Utang, and installments as CSV or JSON in Phase 4."
-                )
-
-                PlaceholderInfoCard(
-                    iconName: "bolt.circle.fill",
-                    iconColor: AppTheme.success,
-                    title: "Control Center Quick-Add",
-                    subtitle: "Log expenses straight from Control Center with App Intents in Phase 7."
-                )
-
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("PaTrack")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(AppTheme.textPrimary)
-                        Text("Offline on-device budget tracker · PHP (₱)")
-                            .font(.system(size: 13, weight: .regular))
-                            .foregroundStyle(AppTheme.textSecondary)
-                    }
-                    Spacer()
-                }
-                .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
-            }
-            .padding(.horizontal, AppTheme.screenHorizontalPadding)
-            .padding(.top, 12)
-            .padding(.bottom, AppTheme.floatingTabBarClearance)
-        }
-        .background(AppTheme.background.ignoresSafeArea())
-    }
-}
-
-private struct PlaceholderInfoCard: View {
-    let iconName: String
-    let iconColor: Color
-    let title: String
-    let subtitle: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(iconColor.opacity(0.13))
-                    .frame(width: 44, height: 44)
-
-                Image(systemName: iconName)
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(iconColor)
-            }
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(AppTheme.textPrimary)
-
-                Text(subtitle)
-                    .font(.system(size: 14, weight: .regular))
-                    .foregroundStyle(AppTheme.textSecondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 20)
-    }
-}
-
 #Preview("Progress Tab") {
     ProgressPlaceholderView()
         .modelContainer(PersistenceController.makeInMemoryContainer(seeded: true))
-}
-
-#Preview("More Tab") {
-    MorePlaceholderView()
 }
