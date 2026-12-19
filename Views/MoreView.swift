@@ -287,7 +287,7 @@ struct MoreView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(AppTheme.textPrimary)
 
-                Text("Add Expense shortcut via App Intents arrives in Phase 7.")
+                Text("Add the \"Add Expense\" shortcut via Control Center -> Add a Control -> Shortcuts to log expenses without opening PaTrack.")
                     .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(AppTheme.textSecondary)
             }

@@ -43,6 +43,19 @@ From the **More** tab:
 - **Export CSV** creates two RFC 4180-escaped UTF-8 files in the temporary directory (`PaTrack-transactions-YYYY-MM-DD.csv` and `PaTrack-accounts-YYYY-MM-DD.csv`, including `is_credit_line`, `credit_limit`, and `due_day`) with plain `Decimal` amounts (no peso symbol) and ISO 8601 dates, then opens the iOS Share Sheet.
 - **Export JSON** creates `PaTrack-backup-YYYY-MM-DD.json` containing a schema `version`, `exportedAt` timestamp, accounts (including `isCreditLine`, `creditLimit`, and `dueDay`), transactions, debts with repayments, and installments with all `Decimal` values serialized as strings to avoid precision loss.
 
+## Control Center Quick-Add (Shortcuts)
+
+PaTrack includes a built-in **Add Expense** App Intent (`Intents/AddExpenseIntent.swift`) and App Shortcut (`Intents/PaTrackShortcuts.swift`) inside the main app target — no extensions or App Groups required. It prompts for **Category** and **Amount** (defaulting **Account** to `Cash`, with optional `GCash`, `Maya Savings`, and `TikTok PayLater`) and saves directly into SwiftData without opening the app.
+
+> **Important:** After each install or reinstall on your iPhone, **open PaTrack at least once** so iOS registers its App Intents and the action appears in the Shortcuts app.
+
+### Adding it to iOS 18 Control Center
+1. Open the **Shortcuts** app -> tap **+** -> search for **PaTrack** -> add **Add Expense** -> leave **Category** and **Amount** set to *Ask Each Time* (or pick defaults) -> name the shortcut **Add Expense** and tap **Done**.
+2. Swipe down from the top-right corner of your iPhone to open **Control Center**.
+3. Tap **+** in the top-left corner -> tap **Add a Control** at the bottom.
+4. Search for **Shortcuts** -> choose **Run Shortcut** -> tap **Choose** and select your **Add Expense** shortcut.
+5. Tap anywhere outside the controls to finish. Tapping the control now logs an expense straight into PaTrack and updates your Home balance automatically.
+
 ## GitHub Actions Screenshot Previews
 
 The workflow in [`.github/workflows/screenshots.yml`](.github/workflows/screenshots.yml) runs on every `push` and via manual **Actions -> Screenshot Previews -> Run workflow**:
