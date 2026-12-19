@@ -1,47 +1,30 @@
 import SwiftUI
 
-/// Static ambient pastel background used behind main screens and sheets.
-/// Blobs are fixed (non-animated) so scrolling stays smooth at 60fps.
+/// Static neutral monochrome background with a faint cool-white gradient
+/// and a single barely-visible blue glow at the top (< 8% opacity).
 struct GlassBackground: View {
     var body: some View {
         ZStack {
-            AppTheme.background
+            LinearGradient(
+                colors: [
+                    AppTheme.backgroundCoolWhite,
+                    AppTheme.background,
+                    AppTheme.background
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
 
             GeometryReader { geometry in
                 let width = geometry.size.width
-                let height = geometry.size.height
 
-                ZStack {
-                    // Soft sky blue (top-left)
-                    Circle()
-                        .fill(Color(hex: "#2F7DE1").opacity(0.20))
-                        .frame(width: width * 0.92, height: width * 0.92)
-                        .blur(radius: 80)
-                        .position(x: width * 0.14, y: height * 0.10)
-
-                    // Soft mint green (upper-right)
-                    Circle()
-                        .fill(Color(hex: "#10B981").opacity(0.18))
-                        .frame(width: width * 0.82, height: width * 0.82)
-                        .blur(radius: 82)
-                        .position(x: width * 0.90, y: height * 0.28)
-
-                    // Soft lavender purple (mid-left)
-                    Circle()
-                        .fill(Color(hex: "#8B5CF6").opacity(0.17))
-                        .frame(width: width * 0.88, height: width * 0.88)
-                        .blur(radius: 88)
-                        .position(x: width * 0.12, y: height * 0.62)
-
-                    // Subtle warm peach (bottom-right)
-                    Circle()
-                        .fill(Color(hex: "#FB923C").opacity(0.16))
-                        .frame(width: width * 0.80, height: width * 0.80)
-                        .blur(radius: 84)
-                        .position(x: width * 0.86, y: height * 0.88)
-                }
-                .frame(width: width, height: height)
-                .clipped()
+                Circle()
+                    .fill(AppTheme.accent.opacity(0.06))
+                    .frame(width: width * 1.05, height: width * 1.05)
+                    .blur(radius: 90)
+                    .position(x: width * 0.50, y: -width * 0.12)
+                    .frame(width: width, height: geometry.size.height)
+                    .clipped()
             }
         }
         .ignoresSafeArea()
@@ -113,18 +96,7 @@ struct GlassCardModifier: ViewModifier {
             }
             .overlay(
                 shape
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(0.60),
-                                Color.white.opacity(0.24),
-                                Color.white.opacity(0.04)
-                            ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 0.9
-                    )
+                    .strokeBorder(AppTheme.hairline, lineWidth: 0.85)
                     .allowsHitTesting(false)
             )
     }
@@ -138,28 +110,21 @@ struct GlassCapsuleModifier: ViewModifier {
             content
                 .background(
                     Capsule()
-                        .fill(AppTheme.darkSurface)
-                        .shadow(color: Color.black.opacity(0.14), radius: 8, x: 0, y: 3)
+                        .fill(AppTheme.accent)
+                        .shadow(color: AppTheme.accent.opacity(0.22), radius: 6, x: 0, y: 2)
                 )
         } else {
             content
                 .background {
                     ZStack {
                         Capsule().fill(.ultraThinMaterial)
-                        Capsule().fill(Color.white.opacity(0.38))
+                        Capsule().fill(Color.white.opacity(0.72))
                     }
-                    .shadow(color: AppTheme.cardShadowColor, radius: 6, x: 0, y: 2)
+                    .shadow(color: AppTheme.cardShadowColor, radius: 5, x: 0, y: 2)
                 }
                 .overlay(
                     Capsule()
-                        .strokeBorder(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.58), Color.white.opacity(0.12)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            lineWidth: 0.8
-                        )
+                        .strokeBorder(AppTheme.hairline, lineWidth: 0.85)
                         .allowsHitTesting(false)
                 )
         }

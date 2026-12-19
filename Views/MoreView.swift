@@ -155,18 +155,12 @@ struct MoreView: View {
                 HStack(spacing: 12) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color(hex: "#0E0E0E"), Color(hex: "#1E3A8A")],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
+                            .fill(RecapTheme.baseBlack)
                             .frame(width: 44, height: 44)
 
                         Image(systemName: "sparkles")
                             .font(.system(size: 18, weight: .bold))
-                            .foregroundStyle(Color(hex: "#4C9BFF"))
+                            .foregroundStyle(RecapTheme.accent)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -214,13 +208,13 @@ struct MoreView: View {
             } label: {
                 HStack(spacing: 12) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color(hex: "#8B5CF6").opacity(0.14))
+                        Circle()
+                            .fill(AppTheme.iconChipBackground)
                             .frame(width: 44, height: 44)
 
                         Image(systemName: notificationsEnabled ? "bell.badge.fill" : "bell.fill")
                             .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(Color(hex: "#8B5CF6"))
+                            .foregroundStyle(AppTheme.iconForeground)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -263,13 +257,13 @@ struct MoreView: View {
             VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 12) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(AppTheme.accent.opacity(0.13))
+                        Circle()
+                            .fill(AppTheme.iconChipBackground)
                             .frame(width: 44, height: 44)
 
                         Image(systemName: "externaldrive.fill")
                             .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(AppTheme.accent)
+                            .foregroundStyle(AppTheme.iconForeground)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -303,7 +297,7 @@ struct MoreView: View {
                         subtitle: "Transactions & accounts spreadsheets (.csv)",
                         systemName: "tablecells.fill",
                         trailingIcon: "square.and.arrow.up",
-                        tint: AppTheme.accent,
+                        tint: AppTheme.darkSurface,
                         isEnabled: hasAnyData
                     ) {
                         handleCSVExport()
@@ -325,7 +319,7 @@ struct MoreView: View {
                         subtitle: "Merge records from a PaTrack JSON file",
                         systemName: "square.and.arrow.down.fill",
                         trailingIcon: "folder",
-                        tint: AppTheme.success,
+                        tint: AppTheme.darkSurface,
                         isEnabled: !isImporting
                     ) {
                         isShowingFileImporter = true
@@ -372,7 +366,7 @@ struct MoreView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "tray.fill")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(AppTheme.accent)
+                .foregroundStyle(AppTheme.iconForeground)
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 3) {
@@ -389,7 +383,11 @@ struct MoreView: View {
         .padding(12)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppTheme.accent.opacity(0.08))
+                .fill(AppTheme.cardBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .strokeBorder(AppTheme.hairline, lineWidth: 1)
+                )
         )
     }
 
@@ -433,12 +431,16 @@ struct MoreView: View {
 
                 Image(systemName: trailingIcon)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(isEnabled ? AppTheme.accent : AppTheme.textTertiary)
+                    .foregroundStyle(isEnabled ? AppTheme.textSecondary : AppTheme.textTertiary)
             }
             .padding(12)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(Color.white.opacity(0.65))
+                    .fill(AppTheme.cardBackground)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(AppTheme.hairline, lineWidth: 0.9)
+                    )
             )
         }
         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.97))
@@ -450,7 +452,7 @@ struct MoreView: View {
         HStack(spacing: 8) {
             Image(systemName: lastExportDate == nil ? "clock" : "checkmark.circle.fill")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(lastExportDate == nil ? AppTheme.textTertiary : AppTheme.success)
+                .foregroundStyle(lastExportDate == nil ? AppTheme.textTertiary : AppTheme.iconForeground)
 
             if let date = lastExportDate {
                 Text("Last exported \(date.formatted(date: .abbreviated, time: .shortened))")
@@ -471,13 +473,13 @@ struct MoreView: View {
     private var shortcutGuideCard: some View {
         HStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(AppTheme.success.opacity(0.13))
+                Circle()
+                    .fill(AppTheme.iconChipBackground)
                     .frame(width: 44, height: 44)
 
                 Image(systemName: "bolt.circle.fill")
                     .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(AppTheme.success)
+                    .foregroundStyle(AppTheme.iconForeground)
             }
 
             VStack(alignment: .leading, spacing: 3) {

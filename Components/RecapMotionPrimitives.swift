@@ -10,72 +10,7 @@ struct RecapSlidePalette {
     let wipeColor: Color
 
     static func palette(for slide: RecapSlideKind) -> RecapSlidePalette {
-        switch slide {
-        case .intro:
-            return RecapSlidePalette(
-                baseDark: Color(hex: "#0E0E0E"),
-                primaryAccent: Color(hex: "#4C9BFF"),
-                secondaryAccent: Color(hex: "#1D4ED8"),
-                tertiaryAccent: Color(hex: "#06B6D4"),
-                wipeColor: Color(hex: "#4C9BFF")
-            )
-        case .totalSpent:
-            return RecapSlidePalette(
-                baseDark: Color(hex: "#0E0E0E"),
-                primaryAccent: Color(hex: "#FF5C8A"),
-                secondaryAccent: Color(hex: "#FF8A3D"),
-                tertiaryAccent: Color(hex: "#4C9BFF"),
-                wipeColor: Color(hex: "#FF5C8A")
-            )
-        case .topCategory:
-            return RecapSlidePalette(
-                baseDark: Color(hex: "#0E0E0E"),
-                primaryAccent: Color(hex: "#8B5CF6"),
-                secondaryAccent: Color(hex: "#4C9BFF"),
-                tertiaryAccent: Color(hex: "#EC4899"),
-                wipeColor: Color(hex: "#8B5CF6")
-            )
-        case .biggestPurchase:
-            return RecapSlidePalette(
-                baseDark: Color(hex: "#0E0E0E"),
-                primaryAccent: Color(hex: "#F59E0B"),
-                secondaryAccent: Color(hex: "#EF4444"),
-                tertiaryAccent: Color(hex: "#7C3AED"),
-                wipeColor: Color(hex: "#F59E0B")
-            )
-        case .busiestDay:
-            return RecapSlidePalette(
-                baseDark: Color(hex: "#0E0E0E"),
-                primaryAccent: Color(hex: "#10B981"),
-                secondaryAccent: Color(hex: "#0EA5E9"),
-                tertiaryAccent: Color(hex: "#4C9BFF"),
-                wipeColor: Color(hex: "#10B981")
-            )
-        case .moneyFlow:
-            return RecapSlidePalette(
-                baseDark: Color(hex: "#0E0E0E"),
-                primaryAccent: Color(hex: "#22C55E"),
-                secondaryAccent: Color(hex: "#4C9BFF"),
-                tertiaryAccent: Color(hex: "#06B6D4"),
-                wipeColor: Color(hex: "#22C55E")
-            )
-        case .loggingStreak:
-            return RecapSlidePalette(
-                baseDark: Color(hex: "#0E0E0E"),
-                primaryAccent: Color(hex: "#F97316"),
-                secondaryAccent: Color(hex: "#FACC15"),
-                tertiaryAccent: Color(hex: "#EC4899"),
-                wipeColor: Color(hex: "#F97316")
-            )
-        case .share:
-            return RecapSlidePalette(
-                baseDark: Color(hex: "#0E0E0E"),
-                primaryAccent: Color(hex: "#4C9BFF"),
-                secondaryAccent: Color(hex: "#6366F1"),
-                tertiaryAccent: Color(hex: "#14B8A6"),
-                wipeColor: Color(hex: "#4C9BFF")
-            )
-        }
+        RecapTheme.palette(for: slide)
     }
 }
 
@@ -157,7 +92,7 @@ struct RecapAppLogoBadge: View {
 
         ZStack {
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .fill(Color(hex: "#0E0E0E"))
+                .fill(RecapTheme.baseBlack)
 
             RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                 .stroke(Color.white.opacity(0.18), lineWidth: max(1, size * 0.02))
@@ -179,7 +114,7 @@ struct RecapAppLogoBadge: View {
             )
 
             Circle()
-                .fill(Color(hex: "#4C9BFF"))
+                .fill(RecapTheme.accent)
                 .frame(width: dotSize, height: dotSize)
                 .position(x: size * 0.73, y: size * 0.28)
         }

@@ -268,12 +268,12 @@ struct HomeView: View {
                 HStack(spacing: 12) {
                     ZStack {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(Color(hex: "#4C9BFF").opacity(0.22))
+                            .fill(RecapTheme.accent.opacity(0.20))
                             .frame(width: 40, height: 40)
 
                         Image(systemName: "sparkles")
                             .font(.system(size: 17, weight: .bold))
-                            .foregroundStyle(Color(hex: "#4C9BFF"))
+                            .foregroundStyle(RecapTheme.accent)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -314,7 +314,7 @@ struct HomeView: View {
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [Color(hex: "#0E0E0E"), Color(hex: "#18294A")],
+                        colors: [RecapTheme.baseBlack, RecapTheme.backgroundMid],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
@@ -339,7 +339,6 @@ struct HomeView: View {
     private var payLaterOwedCard: some View {
         let hasOverduePlan = primaryPayLaterDueSummary?.duePlans.contains(where: { $0.isOverdue() }) ?? false
         let showRed = isPayLaterOverdue || hasOverduePlan
-        let accent: Color = showRed ? AppTheme.danger : Color(hex: "#8B5CF6")
         let subtitle: String = {
             if isPayLaterOverdue, let due = primaryCreditLineDueText {
                 return "Overdue · \(due)"
@@ -353,13 +352,13 @@ struct HomeView: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(accent.opacity(0.13))
+                    Circle()
+                        .fill(showRed ? AppTheme.danger.opacity(0.12) : AppTheme.iconChipBackground)
                         .frame(width: 38, height: 38)
 
                     Image(systemName: "creditcard.fill")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(accent)
+                        .foregroundStyle(showRed ? AppTheme.danger : AppTheme.iconForeground)
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -377,11 +376,7 @@ struct HomeView: View {
 
                 Text(isBalanceHidden ? CurrencyFormatter.masked() : CurrencyFormatter.format(payLaterOwed))
                     .font(.system(size: 16, weight: .bold).monospacedDigit())
-                    .foregroundStyle(
-                        showRed
-                            ? AppTheme.danger
-                            : (payLaterOwed > .zero ? AppTheme.textPrimary : AppTheme.success)
-                    )
+                    .foregroundStyle(showRed ? AppTheme.danger : AppTheme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .contentTransition(.numericText())

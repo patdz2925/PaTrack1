@@ -222,11 +222,11 @@ struct TransferSheet: View {
                     } label: {
                         Image(systemName: "arrow.up.arrow.down")
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(canSwap ? AppTheme.accent : AppTheme.textTertiary)
+                            .foregroundStyle(canSwap ? AppTheme.iconForeground : AppTheme.textTertiary)
                             .frame(width: 32, height: 32)
                             .background(
                                 Circle()
-                                    .fill(canSwap ? AppTheme.accent.opacity(0.12) : AppTheme.subtleFill)
+                                    .fill(AppTheme.iconChipBackground)
                             )
                     }
                     .buttonStyle(ScalePressButtonStyle(pressedScale: 0.9))
@@ -264,7 +264,6 @@ struct TransferSheet: View {
                 HStack(spacing: 8) {
                     ForEach(options) { account in
                         let isSelected = selectedUUID == account.uuid
-                        let accent = Color(hex: account.colorHex)
 
                         Button {
                             Haptics.selection()
@@ -273,7 +272,7 @@ struct TransferSheet: View {
                             HStack(spacing: 6) {
                                 Image(systemName: account.iconName)
                                     .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(isSelected ? .white : accent)
+                                    .foregroundStyle(isSelected ? .white : AppTheme.iconForeground)
 
                                 Text(account.name)
                                     .font(.system(size: 13, weight: .semibold))
@@ -283,7 +282,7 @@ struct TransferSheet: View {
                             .padding(.vertical, 9)
                             .background(
                                 Capsule()
-                                    .fill(isSelected ? AppTheme.darkSurface : AppTheme.subtleFill)
+                                    .fill(isSelected ? AppTheme.accent : AppTheme.subtleFill)
                             )
                         }
                         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.95))
@@ -303,7 +302,7 @@ struct TransferSheet: View {
 
             Text(amountInput.formattedDisplay)
                 .font(.system(size: 36, weight: .bold).monospacedDigit())
-                .foregroundStyle(amountInput.isPositive ? AppTheme.accent : AppTheme.textTertiary)
+                .foregroundStyle(amountInput.isPositive ? AppTheme.textPrimary : AppTheme.textTertiary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .contentTransition(.numericText())

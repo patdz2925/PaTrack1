@@ -14,7 +14,7 @@ struct RecapStoryView: View {
     @State private var isPressPaused: Bool = false
     @State private var pressStartDate: Date? = nil
     @State private var isShowingShareSheet: Bool = false
-    @State private var wipeColor: Color = Color(hex: "#4C9BFF")
+    @State private var wipeColor: Color = RecapTheme.accent
     @State private var wipeProgress: CGFloat = 0.0
     @State private var isTransitioning: Bool = false
     @State private var slideVisualProgress: Double = 0.0
@@ -268,7 +268,7 @@ struct RecapStoryView: View {
                 Text(data.isCurrentMonth ? "YOUR \(data.monthName.uppercased()) SO FAR" : "YOUR \(data.monthName.uppercased())")
                     .font(.system(size: 16, weight: .heavy, design: .rounded))
                     .tracking(4)
-                    .foregroundStyle(Color(hex: "#4C9BFF"))
+                    .foregroundStyle(RecapTheme.accent)
 
                 RecapSlamWord(
                     text: "IN PESOS",
@@ -341,7 +341,7 @@ struct RecapStoryView: View {
                     Text(badgeText)
                         .font(.system(size: 14, weight: .bold, design: .rounded))
                 }
-                .foregroundStyle(isDown ? Color(hex: "#34D399") : Color(hex: "#FDE047"))
+                .foregroundStyle(isDown ? RecapTheme.accent : RecapTheme.lightGray)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
                 .background(
@@ -369,11 +369,7 @@ struct RecapStoryView: View {
 
     // Slide 2: Top Category, Sweeping Donut & Personality Title
     private func topCategorySlide(data: RecapMonthData) -> some View {
-        let donutColors: [Color] = [
-            Color(hex: "#4C9BFF"),
-            Color(hex: "#EC4899"),
-            Color(hex: "#34D399")
-        ]
+        let donutColors = RecapTheme.categoryBarColors
 
         return VStack(spacing: 18) {
             Text("YOUR \(data.monthName.uppercased()) VIBE")
@@ -523,7 +519,7 @@ struct RecapStoryView: View {
                         amount: biggest.amount,
                         triggerID: slideTriggerID,
                         fontSize: 48,
-                        textColor: Color(hex: "#FDE047"),
+                        textColor: RecapTheme.accent,
                         delay: 0.24
                     )
 
@@ -583,7 +579,7 @@ struct RecapStoryView: View {
                     amount: data.busiestDayAmount,
                     triggerID: slideTriggerID,
                     fontSize: 34,
-                    textColor: Color(hex: "#34D399"),
+                    textColor: RecapTheme.accent,
                     delay: 0.20
                 )
             }
@@ -608,9 +604,9 @@ struct RecapStoryView: View {
                         let threshold = Double(cell.day) / Double(max(1, data.calendarHeatCells.count)) * 0.55
                         let popped = skipAnimations || slideVisualProgress >= threshold
                         let cellFill: Color = {
-                            if cell.isBusiest { return Color(hex: "#34D399") }
-                            if cell.intensity > 0 { return Color(hex: "#4C9BFF").opacity(0.25 + cell.intensity * 0.65) }
-                            return Color.white.opacity(0.08)
+                            if cell.isBusiest { return RecapTheme.heatBusiest }
+                            if cell.intensity > 0 { return RecapTheme.heatCellFill(intensity: cell.intensity) }
+                            return RecapTheme.heatEmpty
                         }()
 
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
@@ -619,7 +615,7 @@ struct RecapStoryView: View {
                             .overlay(
                                 Text("\(cell.day)")
                                     .font(.system(size: 10, weight: cell.isBusiest ? .black : .semibold, design: .rounded).monospacedDigit())
-                                    .foregroundStyle(cell.isBusiest ? Color(hex: "#0E0E0E") : Color.white.opacity(cell.intensity > 0 ? 0.95 : 0.4))
+                                    .foregroundStyle(cell.isBusiest ? RecapTheme.heatBusiestText : Color.white.opacity(cell.intensity > 0 ? 0.95 : 0.4))
                             )
                             .scaleEffect(popped ? 1.0 : 0.3)
                             .opacity(popped ? 1.0 : 0.0)
@@ -638,21 +634,21 @@ struct RecapStoryView: View {
                 HStack {
                     Text("Weekdays \(data.weekdaySharePercent)%")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(Color(hex: "#4C9BFF"))
+                        .foregroundStyle(RecapTheme.accent)
                     Spacer()
                     Text("Weekends \(data.weekendSharePercent)%")
                         .font(.system(size: 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(Color(hex: "#34D399"))
+                        .foregroundStyle(RecapTheme.lightGray)
                 }
 
                 GeometryReader { geo in
                     let wkWidth = geo.size.width * CGFloat(Double(data.weekdaySharePercent) / 100.0)
                     HStack(spacing: 3) {
                         Capsule()
-                            .fill(Color(hex: "#4C9BFF"))
+                            .fill(RecapTheme.accent)
                             .frame(width: max(0, wkWidth - 1.5))
                         Capsule()
-                            .fill(Color(hex: "#34D399"))
+                            .fill(RecapTheme.lightGray)
                     }
                 }
                 .frame(height: 10)
@@ -679,7 +675,7 @@ struct RecapStoryView: View {
                         Circle()
                             .fill(
                                 LinearGradient(
-                                    colors: [Color(hex: "#34D399"), Color(hex: "#059669")],
+                                    colors: [RecapTheme.accent, RecapTheme.accentDeep],
                                     startPoint: .topLeading,
                                     endPoint: .bottomTrailing
                                 )
@@ -690,7 +686,7 @@ struct RecapStoryView: View {
                             .font(.system(size: 34, weight: .black))
                             .foregroundStyle(.white)
                     }
-                    .shadow(color: Color(hex: "#34D399").opacity(0.45), radius: 18, x: 0, y: 8)
+                    .shadow(color: RecapTheme.accent.opacity(0.42), radius: 18, x: 0, y: 8)
                 }
 
                 RecapSlamWord(
@@ -705,13 +701,13 @@ struct RecapStoryView: View {
                     amount: data.totalIncome,
                     triggerID: slideTriggerID,
                     fontSize: 54,
-                    textColor: Color(hex: "#34D399"),
+                    textColor: RecapTheme.accent,
                     delay: 0.20
                 )
 
                 Text("No expenses logged — pure income month!")
                     .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundStyle(Color(hex: "#34D399"))
+                    .foregroundStyle(RecapTheme.accent)
                     .padding(.horizontal, 18)
                     .padding(.vertical, 9)
                     .background(Capsule().fill(Color.white.opacity(0.12)))
@@ -752,16 +748,10 @@ struct RecapStoryView: View {
                     VStack(spacing: 10) {
                         Text(CurrencyFormatter.formatCompact(data.totalIncome))
                             .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(Color(hex: "#34D399"))
+                            .foregroundStyle(RecapTheme.accent)
 
                         RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color(hex: "#34D399"), Color(hex: "#059669")],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
+                            .fill(RecapTheme.accent)
                             .frame(width: 94, height: barsGrown ? max(28, CGFloat(incomeRatio) * 185) : 12)
                             .animation(.spring(response: 0.72, dampingFraction: 0.72), value: barsGrown)
 
@@ -773,16 +763,10 @@ struct RecapStoryView: View {
                     VStack(spacing: 10) {
                         Text(CurrencyFormatter.formatCompact(data.totalSpent))
                             .font(.system(size: 16, weight: .bold, design: .rounded).monospacedDigit())
-                            .foregroundStyle(Color(hex: "#FB7185"))
+                            .foregroundStyle(RecapTheme.lightGray)
 
                         RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [Color(hex: "#FB7185"), Color(hex: "#E11D48")],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
+                            .fill(RecapTheme.lightGray)
                             .frame(width: 94, height: barsGrown ? max(28, CGFloat(spentRatio) * 185) : 12)
                             .animation(.spring(response: 0.72, dampingFraction: 0.72).delay(0.12), value: barsGrown)
 
@@ -801,7 +785,7 @@ struct RecapStoryView: View {
                         : "Net -\(CurrencyFormatter.format(CurrencyFormatter.nonNegative(data.netAmount)))"
                 )
                 .font(.system(size: 16, weight: .heavy, design: .rounded).monospacedDigit())
-                .foregroundStyle(isPositive ? Color(hex: "#34D399") : Color(hex: "#FDA4AF"))
+                .foregroundStyle(isPositive ? RecapTheme.accent : RecapTheme.lightGray)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 10)
                 .background(Capsule().fill(Color.white.opacity(0.12)))
@@ -823,20 +807,17 @@ struct RecapStoryView: View {
             RecapHeroMotion(style: .bounce, isActive: !isPaused) {
                 ZStack {
                     Circle()
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(hex: "#F97316"), Color(hex: "#FACC15")],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
+                        .fill(RecapTheme.cardElevated)
+                        .overlay(
+                            Circle().stroke(RecapTheme.accent.opacity(0.45), lineWidth: 2)
                         )
                         .frame(width: 94, height: 94)
 
                     Image(systemName: "flame.fill")
                         .font(.system(size: 44, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(RecapTheme.accent)
                 }
-                .shadow(color: Color(hex: "#F97316").opacity(0.5), radius: 22, x: 0, y: 10)
+                .shadow(color: RecapTheme.accent.opacity(0.32), radius: 22, x: 0, y: 10)
             }
 
             Text("LONGEST LOGGING STREAK")
@@ -854,7 +835,7 @@ struct RecapStoryView: View {
 
             Text("\(data.transactionCount) \(data.transactionCount == 1 ? "entry" : "entries") logged in \(data.monthName)")
                 .font(.system(size: 15, weight: .bold, design: .rounded))
-                .foregroundStyle(Color(hex: "#FDE047"))
+                .foregroundStyle(RecapTheme.lightGray)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 9)
                 .background(Capsule().fill(Color.white.opacity(0.12)))
@@ -927,7 +908,7 @@ struct RecapStoryView: View {
                     Text("Share Your Recap")
                         .font(.system(size: 16, weight: .bold, design: .rounded))
                 }
-                .foregroundStyle(Color(hex: "#0E0E0E"))
+                .foregroundStyle(RecapTheme.baseBlack)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 16)
                 .background(Capsule().fill(Color.white))
@@ -955,7 +936,7 @@ struct RecapStoryView: View {
 
     private var emptyStateView: some View {
         ZStack {
-            Color(hex: "#0E0E0E").ignoresSafeArea()
+            RecapTheme.baseBlack.ignoresSafeArea()
 
             VStack(spacing: 16) {
                 RecapAppLogoBadge(size: 76)
@@ -975,7 +956,7 @@ struct RecapStoryView: View {
                 } label: {
                     Text("Close")
                         .font(.system(size: 15, weight: .bold))
-                        .foregroundStyle(Color(hex: "#0E0E0E"))
+                        .foregroundStyle(RecapTheme.baseBlack)
                         .padding(.horizontal, 28)
                         .padding(.vertical, 12)
                         .background(Capsule().fill(Color.white))

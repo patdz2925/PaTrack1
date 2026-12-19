@@ -41,7 +41,7 @@ struct FloatingTabBar: View {
         .background {
             ZStack {
                 Capsule().fill(.regularMaterial)
-                Capsule().fill(AppTheme.darkSurface.opacity(0.78))
+                Capsule().fill(AppTheme.black.opacity(0.86))
                 Capsule().fill(
                     LinearGradient(
                         colors: [Color.white.opacity(0.14), Color.clear],
@@ -88,7 +88,7 @@ struct FloatingTabBar: View {
             HStack(spacing: 8) {
                 Image(systemName: tab.iconName)
                     .font(.system(size: isSelected ? 14 : 16, weight: .semibold))
-                    .foregroundStyle(isSelected ? AppTheme.darkSurface : Color.white.opacity(0.74))
+                    .foregroundStyle(isSelected ? AppTheme.accent : Color.white.opacity(0.74))
                     .frame(width: isSelected ? 32 : 44, height: isSelected ? 32 : 44)
                     .background(
                         Circle()

@@ -12,9 +12,9 @@ struct RecapShareCard: View {
             // Solid dark base + simple linear gradient (no blur, no material, no MeshGradient)
             LinearGradient(
                 colors: [
-                    Color(hex: "#0E0E0E"),
-                    Color(hex: "#111A2E"),
-                    Color(hex: "#0E0E0E")
+                    RecapTheme.baseBlack,
+                    RecapTheme.backgroundMid,
+                    RecapTheme.baseBlack
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -24,7 +24,7 @@ struct RecapShareCard: View {
             Circle()
                 .fill(
                     RadialGradient(
-                        colors: [Color(hex: "#4C9BFF").opacity(0.32), Color(hex: "#4C9BFF").opacity(0.0)],
+                        colors: [RecapTheme.accent.opacity(0.24), RecapTheme.accent.opacity(0.0)],
                         center: .center,
                         startRadius: 20,
                         endRadius: 420
@@ -36,7 +36,7 @@ struct RecapShareCard: View {
             Circle()
                 .fill(
                     RadialGradient(
-                        colors: [Color(hex: "#8B5CF6").opacity(0.28), Color(hex: "#8B5CF6").opacity(0.0)],
+                        colors: [RecapTheme.darkGray.opacity(0.45), RecapTheme.darkGray.opacity(0.0)],
                         center: .center,
                         startRadius: 20,
                         endRadius: 400
@@ -54,7 +54,7 @@ struct RecapShareCard: View {
                         Text("MONTHLY RECAP")
                             .font(.system(size: 24, weight: .bold, design: .rounded))
                             .tracking(4)
-                            .foregroundStyle(Color(hex: "#4C9BFF"))
+                            .foregroundStyle(RecapTheme.accent)
 
                         Text(data.isCurrentMonth ? "My \(data.monthName) so far with PaTrack" : "My \(data.monthName) with PaTrack")
                             .font(.system(size: 46, weight: .black, design: .rounded))
@@ -93,12 +93,12 @@ struct RecapShareCard: View {
                                 : (change > 0 ? "Up \(change)% vs last month" : "Same pace as last month")
                             Text(label)
                                 .font(.system(size: 30, weight: .bold, design: .rounded))
-                                .foregroundStyle(change <= 0 ? Color(hex: "#34D399") : Color(hex: "#60A5FA"))
+                                .foregroundStyle(change <= 0 ? RecapTheme.accent : RecapTheme.lightGray)
                         }
                     } else if isIncomeOnly {
                         Text(CurrencyFormatter.format(data.totalIncome))
                             .font(.system(size: 86, weight: .black, design: .rounded).monospacedDigit())
-                            .foregroundStyle(Color(hex: "#34D399"))
+                            .foregroundStyle(RecapTheme.accent)
                             .lineLimit(1)
                             .minimumScaleFactor(0.6)
 
@@ -118,7 +118,7 @@ struct RecapShareCard: View {
                                 : (change > 0 ? "Up \(change)% from last month" : "Right on par with last month")
                             Text(label)
                                 .font(.system(size: 28, weight: .bold, design: .rounded))
-                                .foregroundStyle(change <= 0 ? Color(hex: "#34D399") : Color(hex: "#60A5FA"))
+                                .foregroundStyle(change <= 0 ? RecapTheme.accent : RecapTheme.lightGray)
                         }
                     }
                 }
@@ -126,10 +126,10 @@ struct RecapShareCard: View {
                 .padding(52)
                 .background(
                     RoundedRectangle(cornerRadius: 48, style: .continuous)
-                        .fill(Color(hex: "#181C26"))
+                        .fill(RecapTheme.cardSurface)
                         .overlay(
                             RoundedRectangle(cornerRadius: 48, style: .continuous)
-                                .stroke(Color(hex: "#4C9BFF").opacity(0.45), lineWidth: 3)
+                                .stroke(RecapTheme.accent.opacity(0.45), lineWidth: 3)
                         )
                 )
 
@@ -138,7 +138,7 @@ struct RecapShareCard: View {
                     Text("MY MONEY PERSONALITY")
                         .font(.system(size: 24, weight: .bold, design: .rounded))
                         .tracking(3)
-                        .foregroundStyle(Color(hex: "#A78BFA"))
+                        .foregroundStyle(RecapTheme.mutedGray)
 
                     Text(data.personalityTitle)
                         .font(.system(size: 66, weight: .black, design: .rounded))
@@ -149,12 +149,12 @@ struct RecapShareCard: View {
                         HStack(spacing: 20) {
                             ZStack {
                                 RoundedRectangle(cornerRadius: 24, style: .continuous)
-                                    .fill(Color(hex: "#4C9BFF").opacity(0.22))
+                                    .fill(RecapTheme.cardElevated)
                                     .frame(width: 78, height: 78)
 
                                 Image(systemName: top.category.iconName)
                                     .font(.system(size: 36, weight: .bold))
-                                    .foregroundStyle(Color(hex: "#4C9BFF"))
+                                    .foregroundStyle(RecapTheme.inkWhite)
                             }
 
                             VStack(alignment: .leading, spacing: 6) {
@@ -173,10 +173,11 @@ struct RecapShareCard: View {
                         }
                     }
 
-                    // Top 3 simple bars (solid fills)
+                    // Top 3 simple bars (top item in blue, remainder in grays)
                     if !data.topCategories.isEmpty {
                         VStack(spacing: 18) {
-                            ForEach(data.topCategories) { item in
+                            ForEach(Array(data.topCategories.enumerated()), id: \.element.id) { idx, item in
+                                let barColor = RecapTheme.categoryBarColors[idx % RecapTheme.categoryBarColors.count]
                                 HStack(spacing: 16) {
                                     Text(item.category.displayName)
                                         .font(.system(size: 26, weight: .bold, design: .rounded))
@@ -190,13 +191,7 @@ struct RecapShareCard: View {
                                             .frame(height: 22)
 
                                         Capsule()
-                                            .fill(
-                                                LinearGradient(
-                                                    colors: [Color(hex: "#4C9BFF"), Color(hex: "#8B5CF6")],
-                                                    startPoint: .leading,
-                                                    endPoint: .trailing
-                                                )
-                                            )
+                                            .fill(barColor)
                                             .frame(width: max(24, CGFloat(item.shareFraction) * 440), height: 22)
                                     }
                                     .frame(width: 440)
@@ -215,7 +210,7 @@ struct RecapShareCard: View {
                 .padding(52)
                 .background(
                     RoundedRectangle(cornerRadius: 48, style: .continuous)
-                        .fill(Color(hex: "#181C26"))
+                        .fill(RecapTheme.cardSurface)
                         .overlay(
                             RoundedRectangle(cornerRadius: 48, style: .continuous)
                                 .stroke(Color.white.opacity(0.16), lineWidth: 2)
@@ -226,14 +221,14 @@ struct RecapShareCard: View {
                 HStack(spacing: 28) {
                     shareMiniTile(
                         icon: "flame.fill",
-                        tint: Color(hex: "#F97316"),
+                        tint: RecapTheme.accent,
                         label: "LOGGING STREAK",
                         value: data.loggingStreakDays == 1 ? "1 Day" : "\(data.loggingStreakDays) Days"
                     )
 
                     shareMiniTile(
                         icon: "list.bullet.rectangle.fill",
-                        tint: Color(hex: "#34D399"),
+                        tint: RecapTheme.lightGray,
                         label: "ENTRIES LOGGED",
                         value: "\(data.transactionCount)"
                     )
@@ -279,7 +274,7 @@ struct RecapShareCard: View {
         .padding(40)
         .background(
             RoundedRectangle(cornerRadius: 40, style: .continuous)
-                .fill(Color(hex: "#181C26"))
+                .fill(RecapTheme.cardSurface)
                 .overlay(
                     RoundedRectangle(cornerRadius: 40, style: .continuous)
                         .stroke(Color.white.opacity(0.14), lineWidth: 2)

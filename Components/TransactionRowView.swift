@@ -4,31 +4,27 @@ struct TransactionRowView: View {
     let transaction: Transaction
     let accounts: [Account]
 
-    private var accentColor: Color {
-        Color(hex: transaction.accentColorHex)
-    }
-
     private var amountColor: Color {
         switch transaction.kind {
         case .expense:
-            return AppTheme.danger
+            return AppTheme.expenseAmount
         case .income:
-            return AppTheme.success
+            return AppTheme.incomeAmount
         case .transfer:
-            return AppTheme.accent
+            return AppTheme.transferAmount
         }
     }
 
     var body: some View {
         HStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(accentColor.opacity(0.13))
+                Circle()
+                    .fill(AppTheme.iconChipBackground)
                     .frame(width: 44, height: 44)
 
                 Image(systemName: transaction.iconName)
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(accentColor)
+                    .foregroundStyle(AppTheme.iconForeground)
             }
 
             VStack(alignment: .leading, spacing: 3) {

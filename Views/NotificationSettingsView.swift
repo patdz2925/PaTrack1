@@ -216,13 +216,13 @@ struct NotificationSettingsView: View {
             Toggle(isOn: masterToggleBinding) {
                 HStack(spacing: 12) {
                     ZStack {
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(AppTheme.accent.opacity(0.14))
+                        Circle()
+                            .fill(AppTheme.iconChipBackground)
                             .frame(width: 40, height: 40)
 
                         Image(systemName: "bell.badge.fill")
                             .font(.system(size: 17, weight: .semibold))
-                            .foregroundStyle(AppTheme.accent)
+                            .foregroundStyle(AppTheme.iconForeground)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -243,7 +243,7 @@ struct NotificationSettingsView: View {
                 HStack(spacing: 6) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(AppTheme.success)
+                        .foregroundStyle(AppTheme.iconForeground)
 
                     Text(scheduledCount == 1
                         ? "1 reminder scheduled for the next 45 days"

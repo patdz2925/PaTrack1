@@ -20,13 +20,10 @@ struct DebtDetailView: View {
     }
 
     private var accentColor: Color {
-        if debt.isPaidOff {
-            return AppTheme.success
-        }
         if isOverdue {
             return AppTheme.danger
         }
-        return debt.direction == .iOwe ? AppTheme.danger : AppTheme.success
+        return AppTheme.iconForeground
     }
 
     var body: some View {
@@ -119,8 +116,8 @@ struct DebtDetailView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(alignment: .top, spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(accentColor.opacity(0.14))
+                    Circle()
+                        .fill(isOverdue ? AppTheme.danger.opacity(0.12) : AppTheme.iconChipBackground)
                         .frame(width: 46, height: 46)
 
                     Image(systemName: debt.direction.iconName)
@@ -142,19 +139,23 @@ struct DebtDetailView: View {
                             .background(Capsule().fill(AppTheme.subtleFill))
 
                         if debt.isPaidOff {
-                            Text("Settled")
-                                .font(.system(size: 12, weight: .bold))
-                                .foregroundStyle(AppTheme.success)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 3)
-                                .background(Capsule().fill(AppTheme.success.opacity(0.14)))
+                            HStack(spacing: 4) {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 10, weight: .bold))
+                                Text("Settled")
+                                    .font(.system(size: 12, weight: .bold))
+                            }
+                            .foregroundStyle(AppTheme.ink)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(Capsule().fill(AppTheme.hairline))
                         } else if isOverdue {
                             Text("Overdue")
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundStyle(AppTheme.danger)
                                 .padding(.horizontal, 9)
                                 .padding(.vertical, 3)
-                                .background(Capsule().fill(AppTheme.danger.opacity(0.14)))
+                                .overlay(Capsule().strokeBorder(AppTheme.danger, lineWidth: 1))
                         }
                     }
                 }
@@ -169,12 +170,12 @@ struct DebtDetailView: View {
 
                 Text(CurrencyFormatter.format(debt.remainingBalance))
                     .font(.system(size: 32, weight: .bold).monospacedDigit())
-                    .foregroundStyle(debt.isPaidOff ? AppTheme.success : AppTheme.textPrimary)
+                    .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
             }
 
-            progressBar(fraction: debt.progressFraction, tint: debt.isPaidOff ? AppTheme.success : (isOverdue ? AppTheme.danger : AppTheme.accent))
+            progressBar(fraction: debt.progressFraction, tint: isOverdue ? AppTheme.danger : AppTheme.accent)
 
             HStack(spacing: 12) {
                 metricColumn(label: "Total", value: CurrencyFormatter.format(debt.totalAmount))
@@ -305,12 +306,12 @@ struct DebtDetailView: View {
         return HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(AppTheme.success.opacity(0.14))
+                    .fill(AppTheme.iconChipBackground)
                     .frame(width: 40, height: 40)
 
                 Image(systemName: "checkmark")
                     .font(.system(size: 15, weight: .bold))
-                    .foregroundStyle(AppTheme.success)
+                    .foregroundStyle(AppTheme.iconForeground)
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -555,7 +556,6 @@ private struct AddRepaymentSheet: View {
                     HStack(spacing: 8) {
                         ForEach(activeAccounts) { account in
                             let isSelected = selectedAccount?.uuid == account.uuid
-                            let accent = Color(hex: account.colorHex)
 
                             Button {
                                 Haptics.selection()
@@ -564,7 +564,7 @@ private struct AddRepaymentSheet: View {
                                 HStack(spacing: 6) {
                                     Image(systemName: account.iconName)
                                         .font(.system(size: 13, weight: .semibold))
-                                        .foregroundStyle(isSelected ? .white : accent)
+                                        .foregroundStyle(isSelected ? .white : AppTheme.iconForeground)
 
                                     Text(account.name)
                                         .font(.system(size: 13, weight: .semibold))
@@ -574,7 +574,7 @@ private struct AddRepaymentSheet: View {
                                 .padding(.vertical, 9)
                                 .background(
                                     Capsule()
-                                        .fill(isSelected ? AppTheme.darkSurface : AppTheme.subtleFill)
+                                        .fill(isSelected ? AppTheme.accent : AppTheme.subtleFill)
                                 )
                             }
                             .buttonStyle(ScalePressButtonStyle(pressedScale: 0.95))

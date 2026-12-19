@@ -76,18 +76,12 @@ struct RecapPickerView: View {
             HStack(spacing: 14) {
                 ZStack {
                     RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color(hex: "#0E0E0E"), Color(hex: "#1E3A8A")],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
+                        .fill(RecapTheme.baseBlack)
                         .frame(width: 52, height: 52)
 
                     Image(systemName: "sparkles")
                         .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(Color(hex: "#4C9BFF"))
+                        .foregroundStyle(RecapTheme.accent)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -122,11 +116,11 @@ struct RecapPickerView: View {
         VStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(AppTheme.accent.opacity(0.14))
+                    .fill(AppTheme.iconChipBackground)
                     .frame(width: 56, height: 56)
                 Image(systemName: "sparkles")
                     .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(AppTheme.accent)
+                    .foregroundStyle(AppTheme.iconForeground)
             }
 
             Text("No Monthly Recaps Yet")

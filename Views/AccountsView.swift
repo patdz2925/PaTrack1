@@ -191,7 +191,7 @@ struct AccountsView: View {
             RoundedRectangle(cornerRadius: AppTheme.heroCornerRadius, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [Color(hex: "#27272A"), AppTheme.darkSurface],
+                        colors: [AppTheme.darkSurfaceElevated, AppTheme.darkSurface],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )
@@ -212,7 +212,7 @@ struct AccountsView: View {
                 VStack(spacing: 10) {
                     Image(systemName: "wallet.pass.fill")
                         .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(AppTheme.accent)
+                        .foregroundStyle(AppTheme.iconForeground)
                     Text("No active wallet accounts")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(AppTheme.textPrimary)
@@ -343,18 +343,17 @@ struct AccountsView: View {
 
     private func walletAccountCard(_ account: Account) -> some View {
         let balance = BalanceCalculator.balance(for: account, transactions: transactions)
-        let accent = Color(hex: account.colorHex)
         let txCount = transactionCount(for: account)
 
         return HStack(spacing: 12) {
             ZStack {
-                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(accent.opacity(0.14))
+                Circle()
+                    .fill(AppTheme.iconChipBackground)
                     .frame(width: 46, height: 46)
 
                 Image(systemName: account.iconName)
                     .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(accent)
+                    .foregroundStyle(AppTheme.iconForeground)
             }
 
             VStack(alignment: .leading, spacing: 3) {
@@ -367,12 +366,12 @@ struct AccountsView: View {
                     if account.isDefault {
                         Text("Default")
                             .font(.system(size: 10, weight: .bold))
-                            .foregroundStyle(AppTheme.accent)
+                            .foregroundStyle(AppTheme.textSecondary)
                             .padding(.horizontal, 7)
                             .padding(.vertical, 2)
                             .background(
                                 Capsule()
-                                    .fill(AppTheme.accent.opacity(0.12))
+                                    .fill(AppTheme.subtleFill)
                             )
                     }
                 }
@@ -408,19 +407,18 @@ struct AccountsView: View {
             transactions: transactions
         )
         let isOverLimit = account.creditLimit > .zero && owed > account.creditLimit
-        let accent = Color(hex: account.colorHex)
-        let barColor: Color = (overdue || isOverLimit) ? AppTheme.danger : accent
+        let barColor: Color = (overdue || isOverLimit) ? AppTheme.danger : AppTheme.accent
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill((overdue ? AppTheme.danger : accent).opacity(0.14))
+                    Circle()
+                        .fill(overdue ? AppTheme.danger.opacity(0.12) : AppTheme.iconChipBackground)
                         .frame(width: 46, height: 46)
 
                     Image(systemName: account.iconName)
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(overdue ? AppTheme.danger : accent)
+                        .foregroundStyle(overdue ? AppTheme.danger : AppTheme.iconForeground)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -433,17 +431,21 @@ struct AccountsView: View {
                         if overdue {
                             Text("Overdue")
                                 .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(AppTheme.danger)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
-                                .background(Capsule().fill(AppTheme.danger))
+                                .overlay(
+                                    Capsule().strokeBorder(AppTheme.danger, lineWidth: 1)
+                                )
                         } else if isOverLimit {
                             Text("Over Limit")
                                 .font(.system(size: 10, weight: .bold))
                                 .foregroundStyle(AppTheme.danger)
                                 .padding(.horizontal, 7)
                                 .padding(.vertical, 2)
-                                .background(Capsule().fill(AppTheme.danger.opacity(0.14)))
+                                .overlay(
+                                    Capsule().strokeBorder(AppTheme.danger, lineWidth: 1)
+                                )
                         }
                     }
 
@@ -460,11 +462,7 @@ struct AccountsView: View {
             HStack(spacing: 12) {
                 Text("Owed \(CurrencyFormatter.format(owed))")
                     .font(.system(size: 14, weight: .bold).monospacedDigit())
-                    .foregroundStyle(
-                        (overdue || isOverLimit)
-                            ? AppTheme.danger
-                            : (owed > .zero ? AppTheme.textPrimary : AppTheme.success)
-                    )
+                    .foregroundStyle((overdue || isOverLimit) ? AppTheme.danger : AppTheme.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
 
@@ -956,38 +954,10 @@ private struct AddAccountSheet: View {
                                 .frame(width: 42, height: 42)
                                 .background(
                                     RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                        .fill(isSelected ? Color(hex: selectedColorHex) : AppTheme.subtleFill)
+                                        .fill(isSelected ? AppTheme.accent : AppTheme.subtleFill)
                                 )
                         }
                         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.92))
-                    }
-                }
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Color")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(AppTheme.textSecondary)
-
-                HStack(spacing: 12) {
-                    ForEach(colorOptions, id: \.self) { hex in
-                        let isSelected = selectedColorHex == hex
-                        Button {
-                            Haptics.selection()
-                            selectedColorHex = hex
-                        } label: {
-                            ZStack {
-                                Circle()
-                                    .fill(Color(hex: hex))
-                                    .frame(width: 30, height: 30)
-                                if isSelected {
-                                    Image(systemName: "checkmark")
-                                        .font(.system(size: 12, weight: .bold))
-                                        .foregroundStyle(.white)
-                                }
-                            }
-                        }
-                        .buttonStyle(ScalePressButtonStyle(pressedScale: 0.9))
                     }
                 }
             }

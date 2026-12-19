@@ -58,7 +58,7 @@ struct PayLaterDueSection: View {
                     .padding(.vertical, 10)
                     .background(
                         Capsule()
-                            .fill(hasOverduePlans ? AppTheme.danger : AppTheme.accent)
+                            .fill(hasOverduePlans ? AppTheme.danger : AppTheme.darkSurface)
                     )
                 }
                 .buttonStyle(ScalePressButtonStyle(pressedScale: 0.96))
@@ -69,7 +69,7 @@ struct PayLaterDueSection: View {
                 HStack(spacing: 8) {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(AppTheme.success)
+                        .foregroundStyle(AppTheme.iconForeground)
 
                     Text("Nothing due this month")
                         .font(.system(size: 12, weight: .semibold))
@@ -153,9 +153,9 @@ struct PayLaterDueSection: View {
 
     private var consistencyNotice: some View {
         HStack(alignment: .top, spacing: 8) {
-            Image(systemName: "info.circle.fill")
+            Image(systemName: "info.circle")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color(hex: "#D97706"))
+                .foregroundStyle(AppTheme.textSecondary)
                 .padding(.top, 1)
 
             Text(
@@ -169,7 +169,11 @@ struct PayLaterDueSection: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color(hex: "#FEF3C7").opacity(0.65))
+                .fill(AppTheme.cardBackground)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(AppTheme.hairline, lineWidth: 1)
+                )
         )
     }
 }
@@ -251,7 +255,7 @@ struct PayAllPayLaterDueSheet: View {
 
                         Text(CurrencyFormatter.format(grandTotal))
                             .font(.system(size: 34, weight: .bold).monospacedDigit())
-                            .foregroundStyle(AppTheme.accent)
+                            .foregroundStyle(AppTheme.textPrimary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.65)
 
@@ -284,7 +288,6 @@ struct PayAllPayLaterDueSheet: View {
                                 HStack(spacing: 8) {
                                     ForEach(sourceAccounts) { account in
                                         let isSelected = selectedSourceAccount?.uuid == account.uuid
-                                        let accent = Color(hex: account.colorHex)
 
                                         Button {
                                             Haptics.selection()
@@ -293,7 +296,7 @@ struct PayAllPayLaterDueSheet: View {
                                             HStack(spacing: 6) {
                                                 Image(systemName: account.iconName)
                                                     .font(.system(size: 13, weight: .semibold))
-                                                    .foregroundStyle(isSelected ? .white : accent)
+                                                    .foregroundStyle(isSelected ? .white : AppTheme.iconForeground)
 
                                                 Text(account.name)
                                                     .font(.system(size: 13, weight: .semibold))
@@ -303,7 +306,7 @@ struct PayAllPayLaterDueSheet: View {
                                             .padding(.vertical, 9)
                                             .background(
                                                 Capsule()
-                                                    .fill(isSelected ? AppTheme.darkSurface : AppTheme.subtleFill)
+                                                    .fill(isSelected ? AppTheme.accent : AppTheme.subtleFill)
                                             )
                                         }
                                         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.95))

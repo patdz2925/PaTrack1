@@ -213,17 +213,17 @@ struct MonthlyAnalyticsSection: View {
                         .padding(.vertical, 7)
                         .background(
                             Capsule()
-                                .fill(isSelected ? AppTheme.darkSurface : Color.clear)
+                                .fill(isSelected ? AppTheme.accent : Color.clear)
                         )
                 }
                 .buttonStyle(.plain)
             }
         }
         .padding(3)
-        .background(Capsule().fill(Color.white.opacity(0.55)))
+        .background(Capsule().fill(Color.white.opacity(0.85)))
         .overlay(
             Capsule()
-                .strokeBorder(Color.white.opacity(0.6), lineWidth: 0.7)
+                .strokeBorder(AppTheme.hairline, lineWidth: 0.85)
                 .allowsHitTesting(false)
         )
     }
@@ -239,8 +239,8 @@ struct MonthlyAnalyticsSection: View {
                 .foregroundStyle(
                     LinearGradient(
                         colors: [
-                            AppTheme.accent.opacity(0.28),
-                            AppTheme.accent.opacity(0.03)
+                            AppTheme.accent.opacity(0.14),
+                            AppTheme.accent.opacity(0.01)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
@@ -355,11 +355,11 @@ struct MonthlyAnalyticsSection: View {
         VStack(spacing: 10) {
             ZStack {
                 Circle()
-                    .fill(AppTheme.accent.opacity(0.12))
+                    .fill(AppTheme.iconChipBackground)
                     .frame(width: 48, height: 48)
                 Image(systemName: "chart.xyaxis.line")
                     .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(AppTheme.accent)
+                    .foregroundStyle(AppTheme.iconForeground)
             }
 
             Text(selectedMetric == .spent ? "No expenses in \(monthTitle)" : "No income in \(monthTitle)")
@@ -419,7 +419,7 @@ struct MonthlyAnalyticsSection: View {
             statCard(
                 label: "Income",
                 value: CurrencyFormatter.format(monthlyIncome),
-                valueColor: AppTheme.success
+                valueColor: AppTheme.incomeAmount
             )
 
             statCard(
@@ -475,8 +475,8 @@ struct MonthlyAnalyticsSection: View {
                 .padding(.vertical, 6)
             } else {
                 VStack(spacing: 14) {
-                    ForEach(topCategories) { item in
-                        categoryBreakdownRow(item)
+                    ForEach(Array(topCategories.enumerated()), id: \.element.id) { index, item in
+                        categoryBreakdownRow(item, isTop: index == 0, rank: index)
                     }
                 }
             }
@@ -484,20 +484,22 @@ struct MonthlyAnalyticsSection: View {
         .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
     }
 
-    private func categoryBreakdownRow(_ item: CategoryBreakdownItem) -> some View {
-        let tint = Color(hex: item.category.colorHex)
+    private func categoryBreakdownRow(_ item: CategoryBreakdownItem, isTop: Bool, rank: Int) -> some View {
+        let barColor: Color = isTop
+            ? AppTheme.chartPrimary
+            : (rank == 1 ? AppTheme.chartSecondary : AppTheme.chartTertiary)
         let clampedFraction = CGFloat(min(max(item.shareFraction, 0.0), 1.0))
 
         return VStack(spacing: 7) {
             HStack(spacing: 10) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(tint.opacity(0.14))
+                    Circle()
+                        .fill(AppTheme.iconChipBackground)
                         .frame(width: 34, height: 34)
 
                     Image(systemName: item.category.iconName)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(tint)
+                        .foregroundStyle(AppTheme.iconForeground)
                 }
 
                 VStack(alignment: .leading, spacing: 1) {
@@ -520,9 +522,9 @@ struct MonthlyAnalyticsSection: View {
                 let barWidth = max(CGFloat(0), geometry.size.width * clampedFraction)
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(AppTheme.subtleFill)
+                        .fill(AppTheme.chartTrack)
                     Capsule()
-                        .fill(tint)
+                        .fill(barColor)
                         .frame(width: barWidth)
                 }
             }

@@ -168,7 +168,7 @@ struct AddDebtSheet: View {
                 .font(.system(size: 36, weight: .bold).monospacedDigit())
                 .foregroundStyle(
                     amountInput.isPositive
-                        ? (direction == .iOwe ? AppTheme.danger : AppTheme.success)
+                        ? (direction == .owedToMe ? AppTheme.incomeAmount : AppTheme.expenseAmount)
                         : AppTheme.textTertiary
                 )
                 .lineLimit(1)
