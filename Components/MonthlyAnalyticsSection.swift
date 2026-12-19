@@ -95,8 +95,18 @@ struct MonthlyAnalyticsSection: View {
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(AppTheme.textPrimary)
                     .frame(width: 36, height: 36)
-                    .background(Circle().fill(AppTheme.cardBackground))
-                    .shadow(color: AppTheme.cardShadowColor, radius: 8, x: 0, y: 3)
+                    .background {
+                        ZStack {
+                            Circle().fill(.ultraThinMaterial)
+                            Circle().fill(Color.white.opacity(0.42))
+                        }
+                        .shadow(color: AppTheme.cardShadowColor, radius: 8, x: 0, y: 3)
+                    }
+                    .overlay(
+                        Circle()
+                            .strokeBorder(Color.white.opacity(0.6), lineWidth: 0.8)
+                            .allowsHitTesting(false)
+                    )
             }
             .buttonStyle(ScalePressButtonStyle(pressedScale: 0.92))
             .accessibilityLabel("Previous month")
@@ -121,8 +131,18 @@ struct MonthlyAnalyticsSection: View {
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(canGoNextMonth ? AppTheme.textPrimary : AppTheme.textTertiary.opacity(0.45))
                     .frame(width: 36, height: 36)
-                    .background(Circle().fill(AppTheme.cardBackground))
-                    .shadow(color: AppTheme.cardShadowColor, radius: 8, x: 0, y: 3)
+                    .background {
+                        ZStack {
+                            Circle().fill(.ultraThinMaterial)
+                            Circle().fill(Color.white.opacity(0.42))
+                        }
+                        .shadow(color: AppTheme.cardShadowColor, radius: 8, x: 0, y: 3)
+                    }
+                    .overlay(
+                        Circle()
+                            .strokeBorder(Color.white.opacity(0.6), lineWidth: 0.8)
+                            .allowsHitTesting(false)
+                    )
             }
             .buttonStyle(ScalePressButtonStyle(pressedScale: 0.92))
             .disabled(!canGoNextMonth)
@@ -171,7 +191,7 @@ struct MonthlyAnalyticsSection: View {
                 }
             }
         }
-        .paTrackCard(cornerRadius: AppTheme.heroCornerRadius, padding: 18)
+        .glassCard(cornerRadius: AppTheme.heroCornerRadius, padding: 18)
     }
 
     private var metricTogglePill: some View {
@@ -200,7 +220,12 @@ struct MonthlyAnalyticsSection: View {
             }
         }
         .padding(3)
-        .background(Capsule().fill(AppTheme.subtleFill))
+        .background(Capsule().fill(Color.white.opacity(0.55)))
+        .overlay(
+            Capsule()
+                .strokeBorder(Color.white.opacity(0.6), lineWidth: 0.7)
+                .allowsHitTesting(false)
+        )
     }
 
     private var cumulativeChartView: some View {
@@ -419,7 +444,7 @@ struct MonthlyAnalyticsSection: View {
                 .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .paTrackCard(cornerRadius: 20, padding: 14)
+        .glassCard(cornerRadius: 20, padding: 14)
     }
 
     // MARK: - Top Categories
@@ -456,7 +481,7 @@ struct MonthlyAnalyticsSection: View {
                 }
             }
         }
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
+        .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
     }
 
     private func categoryBreakdownRow(_ item: CategoryBreakdownItem) -> some View {

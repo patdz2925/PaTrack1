@@ -105,7 +105,7 @@ struct AddInstallmentSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.background.ignoresSafeArea()
+            GlassBackground()
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
@@ -403,7 +403,7 @@ struct AddInstallmentSheet: View {
             .padding(.top, 10)
             .padding(.bottom, 12)
         }
-        .background(AppTheme.background.opacity(0.96))
+        .background(.ultraThinMaterial)
     }
 
     // MARK: - Persistence
@@ -512,7 +512,7 @@ struct MarkInstallmentPaidSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.background.ignoresSafeArea()
+            GlassBackground()
 
             VStack(alignment: .leading, spacing: 18) {
                 HStack {

@@ -53,7 +53,7 @@ struct MoreView: View {
             .padding(.top, 12)
             .padding(.bottom, AppTheme.floatingTabBarClearance)
         }
-        .background(AppTheme.background.ignoresSafeArea())
+        .background(GlassBackground())
         .sheet(item: $sharePayload) { payload in
             ActivityShareSheet(activityItems: payload.items) { completed in
                 if completed {
@@ -206,7 +206,7 @@ struct MoreView: View {
 
                 lastExportRow
             }
-            .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
+            .glassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
         }
     }
 
@@ -234,7 +234,7 @@ struct MoreView: View {
         .padding(.vertical, 9)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(AppTheme.subtleFill)
+                .fill(Color.white.opacity(0.55))
         )
     }
 
@@ -308,7 +308,7 @@ struct MoreView: View {
             .padding(12)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(AppTheme.background)
+                    .fill(Color.white.opacity(0.65))
             )
         }
         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.97))
@@ -362,7 +362,7 @@ struct MoreView: View {
 
             Spacer(minLength: 0)
         }
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
+        .glassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
     }
 
     private var aboutCard: some View {
@@ -378,7 +378,7 @@ struct MoreView: View {
             }
             Spacer()
         }
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
+        .glassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
     }
 
     // MARK: - Export & Import Actions

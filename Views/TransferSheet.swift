@@ -109,7 +109,7 @@ struct TransferSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.background.ignoresSafeArea()
+            GlassBackground()
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
@@ -229,7 +229,7 @@ struct TransferSheet: View {
                 )
             }
         }
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
+        .glassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
     }
 
     private func accountSelectorRow(
@@ -347,7 +347,7 @@ struct TransferSheet: View {
             .padding(.top, 10)
             .padding(.bottom, 12)
         }
-        .background(AppTheme.background.opacity(0.96))
+        .background(.ultraThinMaterial)
     }
 
     // MARK: - Helpers & Persistence

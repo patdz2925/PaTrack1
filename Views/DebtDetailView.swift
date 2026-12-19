@@ -46,7 +46,7 @@ struct DebtDetailView: View {
             .padding(.top, 12)
             .padding(.bottom, 36)
         }
-        .background(AppTheme.background.ignoresSafeArea())
+        .background(GlassBackground())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $isShowingAddRepayment) {
             AddRepaymentSheet(debt: debt)
@@ -200,7 +200,7 @@ struct DebtDetailView: View {
                 }
             }
         }
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 20)
+        .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 20)
     }
 
     private func metricColumn(
@@ -350,7 +350,7 @@ struct DebtDetailView: View {
             .buttonStyle(ScalePressButtonStyle(pressedScale: 0.9))
             .accessibilityLabel("Delete repayment")
         }
-        .paTrackCard(cornerRadius: 20, padding: 14)
+        .opaqueGlassCard(cornerRadius: 20, padding: 14)
     }
 
     // MARK: - Helpers & Deletion
@@ -431,7 +431,7 @@ private struct AddRepaymentSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.background.ignoresSafeArea()
+            GlassBackground()
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
@@ -469,7 +469,7 @@ private struct AddRepaymentSheet: View {
                 .padding(.top, 10)
                 .padding(.bottom, 12)
             }
-            .background(AppTheme.background.opacity(0.96))
+            .background(.ultraThinMaterial)
         }
         .onAppear {
             if selectedAccountUUID == nil {

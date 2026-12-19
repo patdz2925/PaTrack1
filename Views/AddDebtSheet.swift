@@ -49,7 +49,7 @@ struct AddDebtSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.background.ignoresSafeArea()
+            GlassBackground()
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
@@ -126,7 +126,7 @@ struct AddDebtSheet: View {
             directionButton(.owedToMe)
         }
         .padding(4)
-        .background(Capsule().fill(AppTheme.subtleFill))
+        .glassCardSurface(cornerRadius: 24)
     }
 
     private func directionButton(_ option: DebtDirection) -> some View {
@@ -271,7 +271,7 @@ struct AddDebtSheet: View {
             .padding(.top, 10)
             .padding(.bottom, 12)
         }
-        .background(AppTheme.background.opacity(0.96))
+        .background(.ultraThinMaterial)
     }
 
     // MARK: - Persistence

@@ -61,7 +61,7 @@ struct AccountsView: View {
             .padding(.top, 12)
             .padding(.bottom, AppTheme.floatingTabBarClearance)
         }
-        .background(AppTheme.background.ignoresSafeArea())
+        .background(GlassBackground())
         .sheet(isPresented: $isShowingAddAccount) {
             AddAccountSheet(nextSortOrder: (accounts.map(\.sortOrder).max() ?? 0) + 1)
         }
@@ -222,7 +222,7 @@ struct AccountsView: View {
                     .padding(.top, 4)
                 }
                 .frame(maxWidth: .infinity)
-                .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 24)
+                .glassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 24)
             } else {
                 LazyVStack(spacing: 12) {
                     ForEach(activeWalletAccounts) { account in
@@ -308,7 +308,7 @@ struct AccountsView: View {
                         .buttonStyle(ScalePressButtonStyle())
                     }
                     .frame(maxWidth: .infinity)
-                    .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 20)
+                    .glassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 20)
                 } else if isArchivedExpanded {
                     LazyVStack(spacing: 12) {
                         ForEach(archivedAccounts) { account in
@@ -379,7 +379,7 @@ struct AccountsView: View {
 
             accountActionMenu(for: account)
         }
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 15)
+        .glassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 15)
     }
 
     // MARK: - Credit Line Card
@@ -502,7 +502,7 @@ struct AccountsView: View {
                 }
             }
         }
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
+        .glassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
     }
 
     private func usageProgressBar(fraction: Double, tint: Color) -> some View {
@@ -660,7 +660,7 @@ private struct EditCreditLineSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.background.ignoresSafeArea()
+            GlassBackground()
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
@@ -829,7 +829,7 @@ private struct AddAccountSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.background.ignoresSafeArea()
+            GlassBackground()
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
@@ -1034,7 +1034,7 @@ private struct RenameAccountSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.background.ignoresSafeArea()
+            GlassBackground()
 
             VStack(alignment: .leading, spacing: 18) {
                 HStack {

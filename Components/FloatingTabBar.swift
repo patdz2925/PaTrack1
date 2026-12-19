@@ -38,15 +38,40 @@ struct FloatingTabBar: View {
             }
         }
         .padding(7)
-        .background(
-            Capsule()
-                .fill(AppTheme.darkSurface)
-                .shadow(
-                    color: AppTheme.floatingShadowColor,
-                    radius: AppTheme.floatingShadowRadius,
-                    x: 0,
-                    y: AppTheme.floatingShadowY
+        .background {
+            ZStack {
+                Capsule().fill(.regularMaterial)
+                Capsule().fill(AppTheme.darkSurface.opacity(0.78))
+                Capsule().fill(
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.14), Color.clear],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
                 )
+            }
+            .shadow(
+                color: AppTheme.floatingShadowColor,
+                radius: AppTheme.floatingShadowRadius,
+                x: 0,
+                y: AppTheme.floatingShadowY
+            )
+        }
+        .overlay(
+            Capsule()
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [
+                            Color.white.opacity(0.32),
+                            Color.white.opacity(0.10),
+                            Color.white.opacity(0.04)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.9
+                )
+                .allowsHitTesting(false)
         )
     }
 
@@ -63,11 +88,11 @@ struct FloatingTabBar: View {
             HStack(spacing: 8) {
                 Image(systemName: tab.iconName)
                     .font(.system(size: isSelected ? 14 : 16, weight: .semibold))
-                    .foregroundStyle(isSelected ? AppTheme.darkSurface : Color.white.opacity(0.68))
+                    .foregroundStyle(isSelected ? AppTheme.darkSurface : Color.white.opacity(0.74))
                     .frame(width: isSelected ? 32 : 44, height: isSelected ? 32 : 44)
                     .background(
                         Circle()
-                            .fill(isSelected ? Color.white : Color.white.opacity(0.08))
+                            .fill(isSelected ? Color.white : Color.white.opacity(0.10))
                     )
 
                 if isSelected {
@@ -85,7 +110,11 @@ struct FloatingTabBar: View {
             .background {
                 if isSelected {
                     Capsule()
-                        .fill(AppTheme.darkTabActivePill)
+                        .fill(Color.white.opacity(0.18))
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(Color.white.opacity(0.22), lineWidth: 0.6)
+                        )
                         .matchedGeometryEffect(id: "activeTabPill", in: tabNamespace)
                 }
             }
@@ -99,7 +128,7 @@ struct FloatingTabBar: View {
 
 #Preview {
     ZStack {
-        AppTheme.background.ignoresSafeArea()
+        GlassBackground()
         FloatingTabBar(selectedTab: .constant(.home))
     }
 }

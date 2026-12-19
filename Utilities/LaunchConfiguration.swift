@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 enum LaunchScreen: String, CaseIterable, Hashable, Sendable {
     case home = "home"
@@ -15,17 +16,24 @@ enum LaunchScreen: String, CaseIterable, Hashable, Sendable {
 struct LaunchConfiguration: Equatable, Sendable {
     let initialScreen: LaunchScreen?
     let loadSampleData: Bool
+    let disableAnimations: Bool
 
     static let current = LaunchConfiguration(arguments: ProcessInfo.processInfo.arguments)
 
-    init(initialScreen: LaunchScreen? = nil, loadSampleData: Bool = false) {
+    init(
+        initialScreen: LaunchScreen? = nil,
+        loadSampleData: Bool = false,
+        disableAnimations: Bool = false
+    ) {
         self.initialScreen = initialScreen
         self.loadSampleData = loadSampleData
+        self.disableAnimations = disableAnimations
     }
 
     init(arguments: [String]) {
         var parsedScreen: LaunchScreen?
         var shouldLoadSampleData = false
+        var shouldDisableAnimations = false
 
         var index = 1
         while index < arguments.count {
@@ -53,10 +61,26 @@ struct LaunchConfiguration: Equatable, Sendable {
                 shouldLoadSampleData = true
             }
 
+            if argument == "-noAnimation" {
+                shouldDisableAnimations = true
+            }
+
             index += 1
         }
 
         self.initialScreen = parsedScreen
         self.loadSampleData = shouldLoadSampleData
+        self.disableAnimations = shouldDisableAnimations
+    }
+}
+
+private struct PaTrackAnimationsDisabledKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
+extension EnvironmentValues {
+    var paTrackAnimationsDisabled: Bool {
+        get { self[PaTrackAnimationsDisabledKey.self] }
+        set { self[PaTrackAnimationsDisabledKey.self] = newValue }
     }
 }

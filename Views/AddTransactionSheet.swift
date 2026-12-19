@@ -118,7 +118,7 @@ struct AddTransactionSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.background.ignoresSafeArea()
+            GlassBackground()
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
@@ -190,10 +190,7 @@ struct AddTransactionSheet: View {
             kindTabButton(title: "Income", kind: .income)
         }
         .padding(4)
-        .background(
-            Capsule()
-                .fill(AppTheme.subtleFill)
-        )
+        .glassCardSurface(cornerRadius: 24)
     }
 
     private func kindTabButton(title: String, kind: TransactionKind) -> some View {
@@ -318,15 +315,28 @@ struct AddTransactionSheet: View {
             .frame(maxWidth: .infinity)
             .padding(.horizontal, 10)
             .padding(.vertical, 10)
-            .background(
+            .background {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .fill(AppTheme.darkSurface)
+                        .shadow(color: Color.black.opacity(0.14), radius: 8, x: 0, y: 3)
+                } else {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.white.opacity(0.50))
+                    }
+                    .shadow(color: AppTheme.cardShadowColor, radius: 6, x: 0, y: 2)
+                }
+            }
+            .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
-                    .fill(isSelected ? AppTheme.darkSurface : AppTheme.cardBackground)
-                    .shadow(
-                        color: isSelected ? Color.black.opacity(0.14) : AppTheme.cardShadowColor,
-                        radius: 8,
-                        x: 0,
-                        y: 3
+                    .strokeBorder(
+                        Color.white.opacity(isSelected ? 0.12 : 0.58),
+                        lineWidth: 0.7
                     )
+                    .allowsHitTesting(false)
             )
         }
         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.95))
@@ -430,7 +440,7 @@ struct AddTransactionSheet: View {
             .padding(.top, 10)
             .padding(.bottom, 12)
         }
-        .background(AppTheme.background.opacity(0.96))
+        .background(.ultraThinMaterial)
     }
 
     // MARK: - Persistence

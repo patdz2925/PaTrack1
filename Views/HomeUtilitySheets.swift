@@ -202,7 +202,7 @@ struct ProfileSettingsSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.background.ignoresSafeArea()
+            GlassBackground()
 
             VStack(alignment: .leading, spacing: 18) {
                 HStack {
@@ -329,7 +329,7 @@ struct RemindersSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.background.ignoresSafeArea()
+            GlassBackground()
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 18) {
@@ -449,7 +449,7 @@ struct RemindersSheet: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
-                    .paTrackCard(cornerRadius: 20, padding: 14)
+                    .opaqueGlassCard(cornerRadius: 20, padding: 14)
                 }
             }
         }
@@ -463,7 +463,7 @@ struct HelpGuideSheet: View {
 
     var body: some View {
         ZStack {
-            AppTheme.background.ignoresSafeArea()
+            GlassBackground()
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 16) {
@@ -501,7 +501,7 @@ struct HelpGuideSheet: View {
                             stepRow(number: "4", text: "Search for \"Shortcuts\", choose \"Run Shortcut\", and pick \"Add Expense\".")
                         }
                     }
-                    .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
+                    .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
 
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 10) {
@@ -522,7 +522,7 @@ struct HelpGuideSheet: View {
                             .font(.system(size: 13))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
-                    .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
+                    .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
 
                     VStack(alignment: .leading, spacing: 10) {
                         HStack(spacing: 10) {
@@ -543,7 +543,7 @@ struct HelpGuideSheet: View {
                             .font(.system(size: 13))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
-                    .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
+                    .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
                 }
                 .padding(.horizontal, AppTheme.screenHorizontalPadding)
                 .padding(.top, 14)

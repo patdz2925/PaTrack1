@@ -23,8 +23,7 @@ struct ContentView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            AppTheme.background
-                .ignoresSafeArea()
+            GlassBackground()
 
             activeTabView
                 .frame(maxWidth: .infinity, maxHeight: .infinity)

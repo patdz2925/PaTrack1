@@ -152,10 +152,26 @@ struct AmountKeypadView: View {
                 .foregroundStyle(AppTheme.textPrimary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 46)
-                .background(
+                .background {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.white.opacity(0.56))
+                    }
+                    .shadow(color: AppTheme.cardShadowColor, radius: 8, x: 0, y: 3)
+                }
+                .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(AppTheme.cardBackground)
-                        .shadow(color: AppTheme.cardShadowColor, radius: 8, x: 0, y: 3)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.68), Color.white.opacity(0.16)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.8
+                        )
+                        .allowsHitTesting(false)
                 )
         }
         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.94))
@@ -172,10 +188,26 @@ struct AmountKeypadView: View {
                 .foregroundStyle(AppTheme.textPrimary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 46)
-                .background(
+                .background {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.white.opacity(0.56))
+                    }
+                    .shadow(color: AppTheme.cardShadowColor, radius: 8, x: 0, y: 3)
+                }
+                .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(AppTheme.cardBackground)
-                        .shadow(color: AppTheme.cardShadowColor, radius: 8, x: 0, y: 3)
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.68), Color.white.opacity(0.16)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.8
+                        )
+                        .allowsHitTesting(false)
                 )
         }
         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.94))
@@ -192,9 +224,18 @@ struct AmountKeypadView: View {
                 .foregroundStyle(AppTheme.textPrimary)
                 .frame(maxWidth: .infinity)
                 .frame(height: 46)
-                .background(
+                .background {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(.ultraThinMaterial)
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(Color.white.opacity(0.32))
+                    }
+                }
+                .overlay(
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(AppTheme.subtleFill)
+                        .strokeBorder(Color.white.opacity(0.45), lineWidth: 0.8)
+                        .allowsHitTesting(false)
                 )
         }
         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.94))

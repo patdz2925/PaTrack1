@@ -140,7 +140,7 @@ struct UtangInstallmentsView: View {
                 }
             }
         }
-        .background(AppTheme.background.ignoresSafeArea())
+        .background(GlassBackground())
         .sheet(isPresented: $isShowingAddDebt) {
             AddDebtSheet()
         }
@@ -293,7 +293,7 @@ struct UtangInstallmentsView: View {
                 .minimumScaleFactor(0.7)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .paTrackCard(cornerRadius: 20, padding: 14)
+        .glassCard(cornerRadius: 20, padding: 14)
     }
 
     // MARK: - Main Segmented Control
@@ -329,10 +329,7 @@ struct UtangInstallmentsView: View {
             }
         }
         .padding(4)
-        .background(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(AppTheme.subtleFill)
-        )
+        .glassCardSurface(cornerRadius: 20)
     }
 
     // MARK: - Utang Section
@@ -353,11 +350,7 @@ struct UtangInstallmentsView: View {
                             .foregroundStyle(isSelected ? .white : AppTheme.textSecondary)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .background(
-                                Capsule()
-                                    .fill(isSelected ? AppTheme.darkSurface : AppTheme.cardBackground)
-                                    .shadow(color: AppTheme.cardShadowColor, radius: 6, x: 0, y: 2)
-                            )
+                            .glassPill(isSelected: isSelected)
                     }
                     .buttonStyle(ScalePressButtonStyle(pressedScale: 0.95))
                 }
@@ -506,7 +499,7 @@ struct UtangInstallmentsView: View {
                 .foregroundStyle(AppTheme.accent)
             }
         }
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
+        .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
         .contentShape(RoundedRectangle(cornerRadius: AppTheme.cardCornerRadius, style: .continuous))
         .onTapGesture {
             Haptics.impactLight()
@@ -680,7 +673,7 @@ struct UtangInstallmentsView: View {
                 }
             }
         }
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
+        .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
     }
 
     // MARK: - Shared Helpers
@@ -760,7 +753,7 @@ struct UtangInstallmentsView: View {
             .padding(.top, 2)
         }
         .frame(maxWidth: .infinity)
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 24)
+        .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 24)
     }
 
     private func debtSortRank(_ debt: Debt) -> Int {

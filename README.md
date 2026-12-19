@@ -20,15 +20,16 @@ Credit-line behavior:
 
 ## Launch Arguments (UI Preview & Testing)
 
-The app supports two optional launch arguments for automated screenshot capture and local testing. They are ignored during normal app launches from the Home Screen:
+The app supports three optional launch arguments for automated screenshot capture and local testing. They are ignored during normal app launches from the Home Screen:
 
 - `-screen <name>` — Opens the app directly on the specified screen.
 - `-loadSampleData` — Populates sample accounts (`Cash`, `GCash`, `Maya Savings`, `TikTok PayLater`), transactions, Utang, and installments on launch **only if the SwiftData store is empty**. (Normal launches seed the four starter accounts with `₱0.00` balance instead.)
+- `-noAnimation` — Skips wallet hero open and swipe animations so automated screenshots capture the final settled state immediately.
 
 ### Supported Screen Names
 
 #### Implemented so far (captured by `screenshots.yml`)
-- `home` — Home screen with hero balance card (excluding credit lines), PayLater owed strip, quick actions, recent transactions, floating tab bar, and interactive Profile, Reminders, and Help sheets
+- `home` — Home screen with paged stitched black leather wallet carousel (`Total`, `Cash`, `GCash`, `Maya Savings` with peeking SwiftUI peso bills/cards & open/swipe animations), glass PayLater owed strip, glass quick actions, opaque glass recent transactions, dark glass floating tab bar, and Profile/Reminders/Help sheets
 - `add-transaction` — Add/Edit Transaction sheet with custom `Decimal` number pad (capped at `₱9,999,999.99`), category chips (including `Interest` income), account picker, credit-limit warning, date, and note
 - `transactions` — Full Transactions list grouped by day with search, kind/account filters, tap to edit, and swipe to delete
 - `accounts` — Accounts screen with Wallets & Savings, Credit Lines (Owed/Available/usage bar, Edit credit line, Pay bill), collapsible Archived section, add/rename/archive/delete management, and starter-account protection
@@ -43,6 +44,11 @@ From the **More** tab:
 - **Export CSV** creates two RFC 4180-escaped UTF-8 files in the temporary directory (`PaTrack-transactions-YYYY-MM-DD.csv` and `PaTrack-accounts-YYYY-MM-DD.csv`, including `is_credit_line`, `credit_limit`, and `due_day`) with plain `Decimal` amounts (no peso symbol) and ISO 8601 dates, then opens the iOS Share Sheet.
 - **Export JSON** creates `PaTrack-backup-YYYY-MM-DD.json` containing a schema `version`, `exportedAt` timestamp, accounts (including `isCreditLine`, `creditLimit`, and `dueDay`), transactions, debts with repayments, and installments with all `Decimal` values serialized as strings to avoid precision loss.
 - **Import JSON backup** opens the iOS file picker (`.fileImporter`), validates the backup file, asks for confirmation, and **merges** records by UUID (skipping duplicates and never deleting existing data), then displays a summary of imported and skipped records.
+
+## Visual Design: Leather Wallets & Glassmorphism
+
+- **Stitched Leather Wallet Hero Carousel** (`Components/WalletCardView.swift`, `Components/WalletCarouselView.swift`): Drawn entirely with SwiftUI shapes and gradients (zero embedded images, zero portraits, zero brand logos). Includes a custom curved-dip `StitchedLeatherPocketShape` with inset dashed stitching, subtle micro-grain sheen, and peeking contents (`Total`: mixed peso bill + cards; `Cash`: 3 fanned blue `1000` peso-style bills; `GCash`: 2 blue cards with generic chip; `Maya Savings`: 2 green cards with generic chip). Plays a staggered open animation and `Decimal` count-up on launch, replays a shorter animation on swipe, and respects `accessibilityReduceMotion` and `-noAnimation`.
+- **Glassmorphism System** (`Components/GlassStyle.swift`): Static `GlassBackground` with four fixed, soft-blurred pastel ambient blobs over `#F2F2F4` so scrolling stays smooth; reusable `glassCard()` modifier (using `.glassEffect` on iOS 26+ behind `#if compiler(>=6.2)` and `#available(iOS 26.0, *)`, with `.ultraThinMaterial`, subtle inner highlight, and gradient border fallback on iOS 18–25); dark glass floating pill tab bar; higher-opacity (`70%` white) frosted glass on transaction rows, Utang, and Installment cards for strong legibility; and clean solid white surfaces for text-heavy notes and keypad amount displays.
 
 ## App Icon & Polish
 
@@ -70,5 +76,5 @@ The workflow in [`.github/workflows/screenshots.yml`](.github/workflows/screensh
 1. Generates the Xcode project with XcodeGen from `project.yml`.
 2. Selects and boots the newest available iPhone simulator on `macos-latest`.
 3. Builds the app for `-sdk iphonesimulator` and installs it on the booted simulator.
-4. Launches each implemented screen with `-screen <name> -loadSampleData`, waits 4 seconds, captures `<name>.png`, and terminates the app.
+4. Launches each implemented screen with `-screen <name> -loadSampleData -noAnimation`, waits 4 seconds, captures `<name>.png`, and terminates the app.
 5. Uploads all captured PNGs as a single artifact named **`screenshots`**.

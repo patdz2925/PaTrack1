@@ -117,7 +117,6 @@ struct TransactionsListView: View {
             .padding(.horizontal, AppTheme.screenHorizontalPadding)
             .padding(.top, 12)
             .padding(.bottom, 10)
-            .background(AppTheme.background)
 
             if groupedDays.isEmpty {
                 emptyStateView
@@ -168,10 +167,10 @@ struct TransactionsListView: View {
                 }
                 .listStyle(.plain)
                 .scrollContentBackground(.hidden)
-                .background(AppTheme.background)
+                .background(Color.clear)
             }
         }
-        .background(AppTheme.background.ignoresSafeArea())
+        .background(GlassBackground())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $isShowingAddSheet) {
             AddTransactionSheet(initialKind: .expense)
@@ -280,7 +279,7 @@ struct TransactionsListView: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 11)
-        .paTrackCardSurface(cornerRadius: 18)
+        .glassCardSurface(cornerRadius: 18)
     }
 
     private var kindFilterRow: some View {
@@ -297,11 +296,7 @@ struct TransactionsListView: View {
                             .foregroundStyle(isSelected ? .white : AppTheme.textPrimary)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 8)
-                            .background(
-                                Capsule()
-                                    .fill(isSelected ? AppTheme.darkSurface : AppTheme.cardBackground)
-                                    .shadow(color: AppTheme.cardShadowColor, radius: 6, x: 0, y: 2)
-                            )
+                            .glassPill(isSelected: isSelected)
                     }
                     .buttonStyle(ScalePressButtonStyle(pressedScale: 0.95))
                 }
@@ -338,9 +333,23 @@ struct TransactionsListView: View {
                 .foregroundStyle(isSelected ? .white : AppTheme.textSecondary)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
-                .background(
+                .background {
+                    if isSelected {
+                        Capsule().fill(AppTheme.accent)
+                    } else {
+                        ZStack {
+                            Capsule().fill(.ultraThinMaterial)
+                            Capsule().fill(Color.white.opacity(0.35))
+                        }
+                    }
+                }
+                .overlay(
                     Capsule()
-                        .fill(isSelected ? AppTheme.accent : AppTheme.subtleFill)
+                        .strokeBorder(
+                            Color.white.opacity(isSelected ? 0.25 : 0.55),
+                            lineWidth: 0.7
+                        )
+                        .allowsHitTesting(false)
                 )
         }
         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.95))
@@ -407,7 +416,7 @@ struct TransactionsListView: View {
         }
         .padding(28)
         .frame(maxWidth: .infinity)
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 8)
+        .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 8)
         .padding(.horizontal, AppTheme.screenHorizontalPadding)
     }
 

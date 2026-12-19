@@ -82,26 +82,29 @@ struct HomeView: View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
                 topBar
+                    .padding(.horizontal, AppTheme.screenHorizontalPadding)
 
-                BalanceHeroCard(
-                    totalBalance: totalBalance,
-                    accountCount: activeWalletAccounts.count,
+                WalletCarouselView(
+                    accounts: accounts,
+                    transactions: transactions,
                     isBalanceHidden: $isBalanceHidden
                 )
 
-                if !activeCreditLineAccounts.isEmpty {
-                    payLaterOwedCard
+                VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
+                    if !activeCreditLineAccounts.isEmpty {
+                        payLaterOwedCard
+                    }
+
+                    quickActionsRow
+
+                    recentTransactionsSection
                 }
-
-                quickActionsRow
-
-                recentTransactionsSection
+                .padding(.horizontal, AppTheme.screenHorizontalPadding)
             }
-            .padding(.horizontal, AppTheme.screenHorizontalPadding)
             .padding(.top, 12)
             .padding(.bottom, AppTheme.floatingTabBarClearance)
         }
-        .background(AppTheme.background.ignoresSafeArea())
+        .background(GlassBackground())
         .sheet(item: $activeAddKind) { wrapper in
             AddTransactionSheet(initialKind: wrapper.kind)
         }
@@ -155,15 +158,29 @@ struct HomeView: View {
                     }
                 }
                 .frame(width: 44, height: 44)
-                .background(
+                .background {
+                    ZStack {
+                        Circle().fill(.ultraThinMaterial)
+                        Circle().fill(Color.white.opacity(0.38))
+                    }
+                    .shadow(
+                        color: AppTheme.cardShadowColor,
+                        radius: 12,
+                        x: 0,
+                        y: 4
+                    )
+                }
+                .overlay(
                     Circle()
-                        .fill(AppTheme.cardBackground)
-                        .shadow(
-                            color: AppTheme.cardShadowColor,
-                            radius: 12,
-                            x: 0,
-                            y: 4
+                        .strokeBorder(
+                            LinearGradient(
+                                colors: [Color.white.opacity(0.65), Color.white.opacity(0.12)],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            ),
+                            lineWidth: 0.9
                         )
+                        .allowsHitTesting(false)
                 )
             }
             .buttonStyle(ScalePressButtonStyle(pressedScale: 0.93))
@@ -237,7 +254,7 @@ struct HomeView: View {
                 .minimumScaleFactor(0.75)
                 .contentTransition(.numericText())
         }
-        .paTrackCard(cornerRadius: 20, padding: 14)
+        .glassCard(cornerRadius: 20, padding: 14)
     }
 
     // MARK: - Quick Actions
@@ -295,7 +312,7 @@ struct HomeView: View {
             .frame(maxWidth: .infinity)
             .padding(.vertical, 16)
             .padding(.horizontal, 8)
-            .paTrackCardSurface(cornerRadius: AppTheme.quickActionCornerRadius)
+            .glassCardSurface(cornerRadius: AppTheme.quickActionCornerRadius)
         }
         .buttonStyle(ScalePressButtonStyle())
     }
@@ -385,7 +402,7 @@ struct HomeView: View {
             .accessibilityLabel("Add your first expense")
         }
         .frame(maxWidth: .infinity)
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 26)
+        .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 26)
     }
 }
 

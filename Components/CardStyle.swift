@@ -45,7 +45,6 @@ struct ScalePressButtonStyle: ButtonStyle {
 
 struct RoundIconButtonStyle: ButtonStyle {
     var size: CGFloat = 44
-    var backgroundColor: Color = AppTheme.cardBackground
     var foregroundColor: Color = AppTheme.textPrimary
 
     func makeBody(configuration: Configuration) -> some View {
@@ -53,15 +52,36 @@ struct RoundIconButtonStyle: ButtonStyle {
             .font(.system(size: 17, weight: .semibold))
             .foregroundStyle(foregroundColor)
             .frame(width: size, height: size)
-            .background(
-                Circle()
-                    .fill(backgroundColor)
-                    .shadow(
-                        color: AppTheme.cardShadowColor,
-                        radius: 12,
-                        x: 0,
-                        y: 4
+            .background {
+                ZStack {
+                    Circle().fill(.ultraThinMaterial)
+                    Circle().fill(Color.white.opacity(0.38))
+                    Circle().fill(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.35), Color.clear],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
                     )
+                }
+                .shadow(
+                    color: AppTheme.cardShadowColor,
+                    radius: 12,
+                    x: 0,
+                    y: 4
+                )
+            }
+            .overlay(
+                Circle()
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.65), Color.white.opacity(0.12)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        ),
+                        lineWidth: 0.9
+                    )
+                    .allowsHitTesting(false)
             )
             .scaleEffect(configuration.isPressed ? 0.93 : 1.0)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)

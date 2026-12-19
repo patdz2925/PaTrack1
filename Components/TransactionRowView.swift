@@ -58,6 +58,6 @@ struct TransactionRowView: View {
                     .lineLimit(1)
             }
         }
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 14)
+        .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 14)
     }
 }

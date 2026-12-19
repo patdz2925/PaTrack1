@@ -25,6 +25,7 @@ struct PaTrackApp: App {
         WindowGroup {
             ContentView(initialScreen: launchConfiguration.initialScreen)
                 .preferredColorScheme(.light)
+                .environment(\.paTrackAnimationsDisabled, launchConfiguration.disableAnimations)
         }
         .modelContainer(modelContainer)
     }

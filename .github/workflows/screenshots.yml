@@ -189,7 +189,7 @@ jobs:
           for SCREEN in "${SCREENS[@]}"; do
             echo "Capturing screen: $SCREEN"
             xcrun simctl terminate booted "$BUNDLE_ID" 2>/dev/null || true
-            xcrun simctl launch booted "$BUNDLE_ID" -screen "$SCREEN" -loadSampleData
+            xcrun simctl launch booted "$BUNDLE_ID" -screen "$SCREEN" -loadSampleData -noAnimation
             sleep 4
             xcrun simctl io booted screenshot "screenshots/${SCREEN}.png"
             xcrun simctl terminate booted "$BUNDLE_ID" 2>/dev/null || true
