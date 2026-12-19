@@ -341,14 +341,13 @@ struct AddInstallmentSheet: View {
         VStack(alignment: .leading, spacing: 14) {
             Toggle(isOn: $paidWithPayLater.animation(.easeInOut(duration: 0.2))) {
                 HStack(spacing: 10) {
-                    ZStack {
-                        Circle()
-                            .fill(AppTheme.payLaterAccent.opacity(0.14))
-                            .frame(width: 34, height: 34)
-                        Image(systemName: "creditcard.fill")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(AppTheme.payLaterAccent)
-                    }
+                    AccountIconBadge(
+                        accountName: "TikTok PayLater",
+                        fallbackIconName: "creditcard.fill",
+                        tintColor: AppTheme.payLaterAccent,
+                        size: 34,
+                        iconFontSize: 14
+                    )
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text("Paid with TikTok PayLater")
@@ -1083,16 +1082,13 @@ struct MarkInstallmentPaidSheet: View {
                             HStack(spacing: 8) {
                                 ForEach(eligibleAccounts) { account in
                                     let isSelected = selectedAccount?.uuid == account.uuid
-                                    let accent = AppTheme.accountColor(account)
 
                                     Button {
                                         Haptics.selection()
                                         selectedAccountUUID = account.uuid
                                     } label: {
                                         HStack(spacing: 6) {
-                                            Image(systemName: account.iconName)
-                                                .font(.system(size: 13, weight: .semibold))
-                                                .foregroundStyle(isSelected ? .white : accent)
+                                            AccountChipIcon(account: account, isSelected: isSelected)
 
                                             Text(account.name)
                                                 .font(.system(size: 13, weight: .semibold))

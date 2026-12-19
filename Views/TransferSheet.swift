@@ -264,16 +264,13 @@ struct TransferSheet: View {
                 HStack(spacing: 8) {
                     ForEach(options) { account in
                         let isSelected = selectedUUID == account.uuid
-                        let accent = AppTheme.accountColor(account)
 
                         Button {
                             Haptics.selection()
                             onSelect(account)
                         } label: {
                             HStack(spacing: 6) {
-                                Image(systemName: account.iconName)
-                                    .font(.system(size: 13, weight: .semibold))
-                                    .foregroundStyle(isSelected ? .white : accent)
+                                AccountChipIcon(account: account, isSelected: isSelected)
 
                                 Text(account.name)
                                     .font(.system(size: 13, weight: .semibold))

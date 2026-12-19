@@ -352,15 +352,13 @@ struct HomeView: View {
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill(accent.opacity(0.14))
-                        .frame(width: 38, height: 38)
-
-                    Image(systemName: "creditcard.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(accent)
-                }
+                AccountIconBadge(
+                    accountName: "TikTok PayLater",
+                    fallbackIconName: "creditcard.fill",
+                    tintColor: accent,
+                    size: 38,
+                    iconFontSize: 16
+                )
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text("PayLater owed")

@@ -378,16 +378,13 @@ struct AddTransactionSheet: View {
                         HStack(spacing: 8) {
                             ForEach(availableAccounts) { account in
                                 let isSelected = selectedAccount?.uuid == account.uuid
-                                let accent = AppTheme.accountColor(account)
 
                                 Button {
                                     Haptics.selection()
                                     selectedAccountUUID = account.uuid
                                 } label: {
                                     HStack(spacing: 6) {
-                                        Image(systemName: account.iconName)
-                                            .font(.system(size: 13, weight: .semibold))
-                                            .foregroundStyle(isSelected ? .white : accent)
+                                        AccountChipIcon(account: account, isSelected: isSelected)
 
                                         Text(account.name)
                                             .font(.system(size: 13, weight: .semibold))

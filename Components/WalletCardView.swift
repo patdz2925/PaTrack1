@@ -128,7 +128,8 @@ struct WalletCardView: View {
                 GenericPaymentCardView(
                     colors: [AppTheme.gcashCardBackTop, AppTheme.gcashCardBackBottom],
                     tagLabel: "WALLET",
-                    showsChip: false
+                    showsChip: false,
+                    logoAssetName: nil
                 )
                 .frame(height: 112)
                 .padding(.horizontal, 26)
@@ -138,8 +139,9 @@ struct WalletCardView: View {
 
                 GenericPaymentCardView(
                     colors: [AppTheme.gcashCardFrontTop, AppTheme.gcashCardFrontBottom],
-                    tagLabel: "E-WALLET",
-                    showsChip: true
+                    tagLabel: "GCash",
+                    showsChip: true,
+                    logoAssetName: "LogoGCash"
                 )
                 .frame(height: 114)
                 .padding(.horizontal, 18)
@@ -153,7 +155,8 @@ struct WalletCardView: View {
                 GenericPaymentCardView(
                     colors: [AppTheme.mayaCardBackTop, AppTheme.mayaCardBackBottom],
                     tagLabel: "VAULT",
-                    showsChip: false
+                    showsChip: false,
+                    logoAssetName: nil
                 )
                 .frame(height: 112)
                 .padding(.horizontal, 26)
@@ -163,8 +166,9 @@ struct WalletCardView: View {
 
                 GenericPaymentCardView(
                     colors: [AppTheme.mayaCardFrontTop, AppTheme.mayaCardFrontBottom],
-                    tagLabel: "SAVINGS",
-                    showsChip: true
+                    tagLabel: "Maya",
+                    showsChip: true,
+                    logoAssetName: "LogoMaya"
                 )
                 .frame(height: 114)
                 .padding(.horizontal, 18)
@@ -184,8 +188,9 @@ struct WalletCardView: View {
 
                 GenericPaymentCardView(
                     colors: [AppTheme.mayaCardBackBottom, AppTheme.mayaCardFrontBottom],
-                    tagLabel: "SAVINGS",
-                    showsChip: false
+                    tagLabel: "Maya",
+                    showsChip: false,
+                    logoAssetName: "LogoMaya"
                 )
                 .frame(height: 112)
                 .padding(.horizontal, 22)
@@ -195,8 +200,9 @@ struct WalletCardView: View {
 
                 GenericPaymentCardView(
                     colors: [AppTheme.gcashCardFrontTop, AppTheme.gcashCardFrontBottom],
-                    tagLabel: "WALLET",
-                    showsChip: true
+                    tagLabel: "GCash",
+                    showsChip: true,
+                    logoAssetName: "LogoGCash"
                 )
                 .frame(height: 114)
                 .padding(.horizontal, 18)
@@ -307,9 +313,17 @@ struct WalletCardView: View {
                 // Top row: icon + account name (left), amount (right)
                 HStack(alignment: .center, spacing: 8) {
                     HStack(spacing: 7) {
-                        Image(systemName: item.iconName)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.92))
+                        if let logoAsset = AccountLogoAsset.assetName(for: item.name) {
+                            Image(logoAsset)
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: 22, height: 22)
+                                .clipShape(Circle())
+                        } else {
+                            Image(systemName: item.iconName)
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.92))
+                        }
 
                         Text(item.name)
                             .font(.system(size: 16, weight: .semibold))
@@ -650,6 +664,7 @@ private struct GenericPaymentCardView: View {
     let colors: [Color]
     let tagLabel: String
     let showsChip: Bool
+    var logoAssetName: String? = nil
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -680,13 +695,25 @@ private struct GenericPaymentCardView: View {
 
                     Spacer()
 
-                    Text(tagLabel)
-                        .font(.system(size: 10, weight: .bold))
-                        .tracking(1.0)
-                        .foregroundStyle(.white.opacity(0.82))
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(Capsule().fill(Color.white.opacity(0.16)))
+                    if let logoAssetName {
+                        Image(logoAssetName)
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 26, height: 26)
+                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.55), lineWidth: 0.8)
+                            )
+                    } else {
+                        Text(tagLabel)
+                            .font(.system(size: 10, weight: .bold))
+                            .tracking(1.0)
+                            .foregroundStyle(.white.opacity(0.82))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(Capsule().fill(Color.white.opacity(0.16)))
+                    }
                 }
 
                 Spacer()

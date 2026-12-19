@@ -347,15 +347,7 @@ struct AccountsView: View {
         let txCount = transactionCount(for: account)
 
         return HStack(spacing: 12) {
-            ZStack {
-                Circle()
-                    .fill(accent.opacity(0.14))
-                    .frame(width: 46, height: 46)
-
-                Image(systemName: account.iconName)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(accent)
-            }
+            AccountIconBadge(account: account, size: 46, iconFontSize: 18)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
@@ -413,15 +405,12 @@ struct AccountsView: View {
 
         return VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 12) {
-                ZStack {
-                    Circle()
-                        .fill((overdue ? AppTheme.danger : accent).opacity(0.14))
-                        .frame(width: 46, height: 46)
-
-                    Image(systemName: account.iconName)
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(overdue ? AppTheme.danger : accent)
-                }
+                AccountIconBadge(
+                    account: account,
+                    overrideTint: overdue ? AppTheme.danger : accent,
+                    size: 46,
+                    iconFontSize: 18
+                )
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
