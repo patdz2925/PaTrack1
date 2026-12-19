@@ -33,28 +33,34 @@ enum ReminderCalculator {
 
         var items: [ReminderItem] = []
 
-        // 1. Overdue and upcoming (within 7 days) installments
+        // 1. Overdue and upcoming (within 7 days) installments (including PayLater plans)
         for installment in installments where !installment.isCompleted {
             guard let nextDue = installment.nextDueDate(calendar: calendar) else { continue }
             let dueStart = calendar.startOfDay(for: nextDue)
+            let planPrefix = installment.paidWithPayLater ? "PayLater · " : ""
 
             if installment.isOverdue(asOf: referenceDate, calendar: calendar) {
-                let overdueTotal = installment.overdueAmount(asOf: referenceDate, calendar: calendar)
                 let count = installment.overduePaymentCount(asOf: referenceDate, calendar: calendar)
+                let feePortion = installment.paidWithPayLater
+                    ? CurrencyFormatter.rounded(installment.safeMonthlyFee * Decimal(count))
+                    : .zero
+                let overdueTotal = CurrencyFormatter.rounded(
+                    installment.overdueAmount(asOf: referenceDate, calendar: calendar) + feePortion
+                )
                 let subtitle = count > 1
-                    ? "\(count) overdue payments · Since \(nextDue.formatted(.dateTime.month(.abbreviated).day()))"
-                    : "Overdue · Due \(nextDue.formatted(.dateTime.month(.abbreviated).day()))"
+                    ? "\(planPrefix)\(count) overdue payments · Since \(nextDue.formatted(.dateTime.month(.abbreviated).day()))"
+                    : "\(planPrefix)Overdue · Due \(nextDue.formatted(.dateTime.month(.abbreviated).day()))"
 
                 items.append(
                     ReminderItem(
                         id: "installment-\(installment.uuid.uuidString)",
-                        kind: .installment,
+                        kind: installment.paidWithPayLater ? .creditLine : .installment,
                         title: installment.itemName,
                         subtitle: subtitle,
                         amount: overdueTotal,
                         dueDate: dueStart,
                         isOverdue: true,
-                        iconName: installment.iconName
+                        iconName: installment.paidWithPayLater ? "creditcard.fill" : installment.iconName
                     )
                 )
             } else if dueStart >= today && dueStart <= sevenDaysAhead {
@@ -63,13 +69,13 @@ enum ReminderCalculator {
                 items.append(
                     ReminderItem(
                         id: "installment-\(installment.uuid.uuidString)",
-                        kind: .installment,
+                        kind: installment.paidWithPayLater ? .creditLine : .installment,
                         title: installment.itemName,
-                        subtitle: "\(installment.installmentStatusLabel) · \(dueLabel)",
-                        amount: installment.nextPaymentAmount,
+                        subtitle: "\(planPrefix)\(installment.installmentStatusLabel) · \(dueLabel)",
+                        amount: installment.nextPaymentTotalWithFee,
                         dueDate: dueStart,
                         isOverdue: false,
-                        iconName: installment.iconName
+                        iconName: installment.paidWithPayLater ? "creditcard.fill" : installment.iconName
                     )
                 )
             }
@@ -96,12 +102,21 @@ enum ReminderCalculator {
             )
         }
 
-        // 3. Credit-line (PayLater) overdue or due within 7 days
+        // 3. Credit-line (PayLater) overdue or due within 7 days (uncovered balance only to avoid double-counting plans)
         for account in accounts where account.isCreditLine && !account.isArchived {
             let safeDue = account.safeDueDay
             guard safeDue > 0 else { continue }
             let owed = BalanceCalculator.creditLineOwed(for: account, transactions: transactions)
-            guard owed > .zero else { continue }
+            let coveredByPlans = installments.reduce(Decimal.zero) { partial, plan in
+                guard plan.paidWithPayLater,
+                      !plan.isCompleted,
+                      (plan.payLaterAccountUUID == nil || plan.payLaterAccountUUID == account.uuid) else {
+                    return partial
+                }
+                return partial + plan.remainingAmount
+            }
+            let uncoveredOwed = CurrencyFormatter.rounded(owed - coveredByPlans)
+            guard uncoveredOwed > .zero else { continue }
 
             let thisMonthDue = clampedDueDateInMonth(
                 of: today,
@@ -116,7 +131,7 @@ enum ReminderCalculator {
                         kind: .creditLine,
                         title: account.name,
                         subtitle: "Overdue · \(account.dueDayOrdinalText ?? "Bill overdue")",
-                        amount: owed,
+                        amount: uncoveredOwed,
                         dueDate: thisMonthDue,
                         isOverdue: true,
                         iconName: account.iconName
@@ -140,7 +155,7 @@ enum ReminderCalculator {
                             kind: .creditLine,
                             title: account.name,
                             subtitle: "\(account.dueDayOrdinalText ?? "Bill due") · \(dueLabel)",
-                            amount: owed,
+                            amount: uncoveredOwed,
                             dueDate: nextDue,
                             isOverdue: false,
                             iconName: account.iconName

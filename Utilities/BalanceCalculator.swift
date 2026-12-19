@@ -109,6 +109,7 @@ enum BalanceCalculator {
     static func totalCreditLineOverdue(
         accounts: [Account],
         transactions: [Transaction],
+        installments: [Installment] = [],
         asOf referenceDate: Date = Date(),
         calendar: Calendar = .current
     ) -> Decimal {
@@ -116,7 +117,22 @@ enum BalanceCalculator {
             guard isCreditLineOverdue(account, transactions: transactions, asOf: referenceDate, calendar: calendar) else {
                 return partial
             }
-            return partial + creditLineOwed(for: account, transactions: transactions)
+
+            let owed = creditLineOwed(for: account, transactions: transactions)
+
+            // Avoid double-counting balances already covered by active PayLater installment plans
+            let coveredByPlans = installments.reduce(Decimal.zero) { planSum, plan in
+                guard plan.paidWithPayLater,
+                      !plan.isCompleted,
+                      (plan.payLaterAccountUUID == nil || plan.payLaterAccountUUID == account.uuid) else {
+                    return planSum
+                }
+                return planSum + plan.remainingAmount
+            }
+
+            let uncoveredOwed = owed - coveredByPlans
+            guard uncoveredOwed > .zero else { return partial }
+            return partial + uncoveredOwed
         }
         return CurrencyFormatter.rounded(sum)
     }
@@ -176,6 +192,7 @@ enum BalanceCalculator {
         let overdueCreditLines = totalCreditLineOverdue(
             accounts: accounts,
             transactions: transactions,
+            installments: installments,
             asOf: referenceDate,
             calendar: calendar
         )

@@ -6,10 +6,12 @@ struct AccountsView: View {
 
     @Query(sort: \Account.sortOrder) private var accounts: [Account]
     @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
+    @Query(sort: \Installment.createdAt, order: .reverse) private var installments: [Installment]
 
     @State private var isShowingAddAccount: Bool = false
     @State private var isShowingTransfer: Bool = false
     @State private var payBillPreset: PayBillPreset? = nil
+    @State private var payAllDueAccount: Account? = nil
     @State private var renamingAccount: Account? = nil
     @State private var editingCreditLineAccount: Account? = nil
     @State private var pendingDeleteAccount: Account? = nil
@@ -72,6 +74,17 @@ struct AccountsView: View {
             TransferSheet(
                 presetDestinationAccountUUID: preset.destinationUUID,
                 presetAmount: preset.owedAmount > .zero ? preset.owedAmount : nil
+            )
+        }
+        .sheet(item: $payAllDueAccount) { account in
+            let summary = InstallmentPaymentHelper.dueSummary(
+                for: account,
+                installments: installments,
+                transactions: transactions
+            )
+            PayAllPayLaterDueSheet(
+                payLaterAccount: account,
+                duePlans: summary.duePlans
             )
         }
         .sheet(item: $renamingAccount) { account in
@@ -389,6 +402,11 @@ struct AccountsView: View {
         let available = BalanceCalculator.creditLineAvailable(for: account, transactions: transactions)
         let usage = BalanceCalculator.creditLineUsageFraction(for: account, transactions: transactions)
         let overdue = BalanceCalculator.isCreditLineOverdue(account, transactions: transactions)
+        let dueSummary = InstallmentPaymentHelper.dueSummary(
+            for: account,
+            installments: installments,
+            transactions: transactions
+        )
         let isOverLimit = account.creditLimit > .zero && owed > account.creditLimit
         let accent = Color(hex: account.colorHex)
         let barColor: Color = (overdue || isOverLimit) ? AppTheme.danger : accent
@@ -460,6 +478,12 @@ struct AccountsView: View {
             }
 
             usageProgressBar(fraction: usage, tint: barColor)
+
+            if !account.isArchived {
+                PayLaterDueSection(summary: dueSummary) {
+                    payAllDueAccount = account
+                }
+            }
 
             Divider()
 

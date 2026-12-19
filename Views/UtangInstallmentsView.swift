@@ -534,7 +534,7 @@ struct UtangInstallmentsView: View {
         let overdue = installment.isOverdue()
         let completed = installment.isCompleted
         let tint: Color = completed ? AppTheme.success : (overdue ? AppTheme.danger : AppTheme.accent)
-        let displayPayment = completed ? installment.perPaymentAmount : installment.nextPaymentAmount
+        let displayPayment = completed ? installment.perPaymentAmount : installment.nextPaymentTotalWithFee
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
@@ -549,15 +549,30 @@ struct UtangInstallmentsView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(installment.itemName)
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .lineLimit(1)
+                    HStack(spacing: 6) {
+                        Text(installment.itemName)
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .lineLimit(1)
 
-                    Text(installment.storeName.isEmpty ? "Installment Plan" : installment.storeName)
-                        .font(.system(size: 13))
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .lineLimit(1)
+                        if installment.paidWithPayLater {
+                            Text("PayLater")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(Color(hex: "#8B5CF6"))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(Color(hex: "#8B5CF6").opacity(0.14)))
+                        }
+                    }
+
+                    Text(
+                        installment.paidWithPayLater && installment.safeMonthlyFee > .zero
+                            ? "\(installment.storeName.isEmpty ? "PayLater Plan" : installment.storeName) · +\(CurrencyFormatter.format(installment.safeMonthlyFee)) fee/mo"
+                            : (installment.storeName.isEmpty ? "Installment Plan" : installment.storeName)
+                    )
+                    .font(.system(size: 13))
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .lineLimit(1)
                 }
 
                 Spacer(minLength: 6)
@@ -792,37 +807,12 @@ struct UtangInstallmentsView: View {
     }
 
     private func undoLastPayment(for installment: Installment) {
-        let currentPaid = installment.safePaidPayments
-        guard currentPaid > 0 else { return }
-
-        let linkedTransactions = transactions
-            .filter { $0.linkedInstallmentUUID == installment.uuid }
-            .sorted { lhs, rhs in
-                if lhs.createdAt != rhs.createdAt {
-                    return lhs.createdAt > rhs.createdAt
-                }
-                return lhs.date > rhs.date
-            }
-
-        let expectedNote = "\(installment.itemName) \(currentPaid) of \(installment.safeTotalPayments)"
-        let targetTransaction = linkedTransactions.first(where: { $0.note == expectedNote })
-            ?? linkedTransactions.first
-
-        if let targetTransaction {
-            modelContext.delete(targetTransaction)
-        }
-
-        let newPaidCount = max(0, currentPaid - 1)
-        installment.paidPayments = newPaidCount
-        if newPaidCount == 0 {
-            installment.lastPaidDate = nil
-        } else {
-            let remainingLinked = linkedTransactions.filter { $0.uuid != targetTransaction?.uuid }
-            installment.lastPaidDate = remainingLinked.first?.date
-        }
-
         do {
-            try modelContext.save()
+            try InstallmentPaymentHelper.undoLastPayment(
+                for: installment,
+                transactions: transactions,
+                in: modelContext
+            )
             Haptics.impactLight()
         } catch {
             saveErrorMessage = error.localizedDescription

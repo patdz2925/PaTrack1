@@ -17,6 +17,9 @@ final class Installment {
     var defaultAccountUUID: UUID?
     var note: String = ""
     var createdAt: Date = Date()
+    var paidWithPayLater: Bool = false
+    var payLaterAccountUUID: UUID?
+    var monthlyFee: Decimal = 0
 
     init(
         uuid: UUID = UUID(),
@@ -32,7 +35,10 @@ final class Installment {
         category: ExpenseCategory = .shopping,
         defaultAccountUUID: UUID? = nil,
         note: String = "",
-        createdAt: Date = Date()
+        createdAt: Date = Date(),
+        paidWithPayLater: Bool = false,
+        payLaterAccountUUID: UUID? = nil,
+        monthlyFee: Decimal = 0
     ) {
         let clampedTotalPayments = max(1, totalPayments)
         let clampedPaidPayments = min(max(0, paidPayments), clampedTotalPayments)
@@ -52,6 +58,9 @@ final class Installment {
         self.defaultAccountUUID = defaultAccountUUID
         self.note = note
         self.createdAt = createdAt
+        self.paidWithPayLater = paidWithPayLater
+        self.payLaterAccountUUID = payLaterAccountUUID
+        self.monthlyFee = CurrencyFormatter.nonNegative(monthlyFee)
     }
 
     var expenseCategory: ExpenseCategory {
@@ -102,6 +111,24 @@ final class Installment {
             return remainingAmount
         }
         return perPaymentAmount
+    }
+
+    var safeMonthlyFee: Decimal {
+        CurrencyFormatter.nonNegative(monthlyFee)
+    }
+
+    var nextPaymentTotalWithFee: Decimal {
+        guard !isCompleted else { return .zero }
+        let fee = paidWithPayLater ? safeMonthlyFee : .zero
+        return CurrencyFormatter.rounded(nextPaymentAmount + fee)
+    }
+
+    func isDueThisMonthOrOverdue(asOf referenceDate: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard !isCompleted, let due = nextDueDate(calendar: calendar) else { return false }
+        if isOverdue(asOf: referenceDate, calendar: calendar) {
+            return true
+        }
+        return calendar.isDate(due, equalTo: referenceDate, toGranularity: .month)
     }
 
     var progressText: String {

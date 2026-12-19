@@ -79,21 +79,41 @@ enum TransactionDeletionHelper {
         // 1. Roll back linked installment payment if still present
         if let installmentUUID = transaction.linkedInstallmentUUID {
             let installments = try context.fetch(FetchDescriptor<Installment>())
-            if let installment = installments.first(where: { $0.uuid == installmentUUID }),
-               installment.safePaidPayments > 0 {
-                let newPaidCount = max(0, installment.safePaidPayments - 1)
-                installment.paidPayments = newPaidCount
+            let allTransactions = try context.fetch(FetchDescriptor<Transaction>())
 
-                if newPaidCount == 0 {
-                    installment.lastPaidDate = nil
-                } else {
-                    let allTransactions = try context.fetch(FetchDescriptor<Transaction>())
-                    let remainingLinked = allTransactions
-                        .filter {
-                            $0.linkedInstallmentUUID == installmentUUID && $0.uuid != transaction.uuid
-                        }
-                        .sorted { $0.date > $1.date }
-                    installment.lastPaidDate = remainingLinked.first?.date
+            if let installment = installments.first(where: { $0.uuid == installmentUUID }) {
+                var removedUUIDs: Set<UUID> = [transaction.uuid]
+
+                // If PayLater installment, also remove paired transfer/fee created together
+                if installment.paidWithPayLater {
+                    let siblingCandidates = allTransactions.filter { other in
+                        other.linkedInstallmentUUID == installmentUUID
+                            && other.uuid != transaction.uuid
+                            && other.kind != transaction.kind
+                            && abs(other.createdAt.timeIntervalSince(transaction.createdAt)) <= 5.0
+                    }
+                    if let paired = siblingCandidates.first {
+                        context.delete(paired)
+                        removedUUIDs.insert(paired.uuid)
+                    }
+                }
+
+                if installment.safePaidPayments > 0 {
+                    let newPaidCount = max(0, installment.safePaidPayments - 1)
+                    installment.paidPayments = newPaidCount
+
+                    if newPaidCount == 0 {
+                        installment.lastPaidDate = nil
+                    } else {
+                        let remainingLinked = allTransactions
+                            .filter {
+                                $0.linkedInstallmentUUID == installmentUUID
+                                    && !removedUUIDs.contains($0.uuid)
+                                    && (installment.paidWithPayLater ? $0.kind == .transfer : $0.kind == .expense)
+                            }
+                            .sorted { $0.date > $1.date }
+                        installment.lastPaidDate = remainingLinked.first?.date
+                    }
                 }
             }
         }

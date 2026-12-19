@@ -14,8 +14,9 @@ Existing installs automatically run a one-time launch check that adds **Maya Sav
 
 Credit-line behavior:
 - Expenses on a credit-line account reduce its balance below zero; on the **Accounts** screen it displays **Owed**, **Available** (`limit - owed`), a usage bar, an optional `"Due on the Nth"` label, **Edit credit line** (limit and due day), and **Pay bill** (opens Transfer with destination preset to PayLater and amount preset to the amount owed; credit-line accounts cannot be selected as the Transfer source).
-- **Home** total balance excludes credit-line accounts and shows a separate **PayLater owed** card beneath the hero card.
-- **Overdue** totals include PayLater owed only when `dueDay` is set and that due day in the current month has passed while an amount is still owed.
+- **Home** total balance excludes credit-line accounts and shows a separate **PayLater owed** card beneath the wallets with **Owed**, **Available**, **Due this month** (unpaid PayLater plans due this month plus monthly fees, overdue items in red), a **Pay all due** action, and an informational consistency notice if PayLater owed differs from active PayLater plans.
+- **TikTok PayLater Installments**: Toggle **"Paid with TikTok PayLater"** when adding an installment (with an optional monthly fee and a toggle to record the full-total Shopping purchase on PayLater immediately). Paying a PayLater plan (individually via **Mark as paid** or together via **Pay all due**) transfers the monthly principal from a chosen non-credit wallet to PayLater and logs any monthly fee as a separate **Bills** expense; **Undo last payment** removes both linked transactions cleanly.
+- **Overdue** totals count PayLater installments the same way as regular installments and exclude plan-covered balances from the generic credit-line overdue rule so nothing is double-counted.
 - Recording an expense that would exceed the credit limit displays a red warning while still allowing the user to save.
 
 ## Launch Arguments (UI Preview & Testing)
@@ -42,7 +43,7 @@ The app supports three optional launch arguments for automated screenshot captur
 
 From the **More** tab:
 - **Export CSV** creates two RFC 4180-escaped UTF-8 files in the temporary directory (`PaTrack-transactions-YYYY-MM-DD.csv` and `PaTrack-accounts-YYYY-MM-DD.csv`, including `is_credit_line`, `credit_limit`, and `due_day`) with plain `Decimal` amounts (no peso symbol) and ISO 8601 dates, then opens the iOS Share Sheet.
-- **Export JSON** creates `PaTrack-backup-YYYY-MM-DD.json` containing a schema `version`, `exportedAt` timestamp, accounts (including `isCreditLine`, `creditLimit`, and `dueDay`), transactions, debts with repayments, and installments with all `Decimal` values serialized as strings to avoid precision loss.
+- **Export JSON** creates `PaTrack-backup-YYYY-MM-DD.json` containing a schema `version`, `exportedAt` timestamp, accounts (including `isCreditLine`, `creditLimit`, and `dueDay`), transactions, debts with repayments, and installments (including `paidWithPayLater`, `payLaterAccountUUID`, and `monthlyFee`) with all `Decimal` values serialized as strings to avoid precision loss.
 - **Import JSON backup** opens the iOS file picker (`.fileImporter`), validates the backup file, asks for confirmation, and **merges** records by UUID (skipping duplicates and never deleting existing data), then displays a summary of imported and skipped records.
 
 ## Visual Design: Leather Wallets & Glassmorphism

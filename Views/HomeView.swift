@@ -15,6 +15,7 @@ struct HomeView: View {
 
     @State private var activeAddKind: AddTransactionKindWrapper? = nil
     @State private var isShowingTransferSheet: Bool = false
+    @State private var isShowingPayAllDueSheet: Bool = false
     @State private var isShowingProfileSheet: Bool = false
     @State private var isShowingRemindersSheet: Bool = false
     @State private var isShowingHelpSheet: Bool = false
@@ -56,6 +57,19 @@ struct HomeView: View {
         activeCreditLineAccounts.contains { account in
             BalanceCalculator.isCreditLineOverdue(account, transactions: transactions)
         }
+    }
+
+    private var primaryCreditLineAccount: Account? {
+        InstallmentPaymentHelper.payLaterAccount(in: accounts) ?? activeCreditLineAccounts.first
+    }
+
+    private var primaryPayLaterDueSummary: PayLaterDueSummary? {
+        guard let account = primaryCreditLineAccount else { return nil }
+        return InstallmentPaymentHelper.dueSummary(
+            for: account,
+            installments: installments,
+            transactions: transactions
+        )
     }
 
     private var primaryCreditLineDueText: String? {
@@ -107,6 +121,15 @@ struct HomeView: View {
         }
         .sheet(isPresented: $isShowingTransferSheet) {
             TransferSheet()
+        }
+        .sheet(isPresented: $isShowingPayAllDueSheet) {
+            if let payLater = primaryCreditLineAccount,
+               let summary = primaryPayLaterDueSummary {
+                PayAllPayLaterDueSheet(
+                    payLaterAccount: payLater,
+                    duePlans: summary.duePlans
+                )
+            }
         }
         .sheet(item: $editingExpenseOrIncome) { transaction in
             AddTransactionSheet(editingTransaction: transaction)
@@ -197,51 +220,64 @@ struct HomeView: View {
     // MARK: - PayLater Summary Strip
 
     private var payLaterOwedCard: some View {
-        let accent: Color = isPayLaterOverdue ? AppTheme.danger : Color(hex: "#8B5CF6")
+        let hasOverduePlan = primaryPayLaterDueSummary?.duePlans.contains(where: { $0.isOverdue() }) ?? false
+        let showRed = isPayLaterOverdue || hasOverduePlan
+        let accent: Color = showRed ? AppTheme.danger : Color(hex: "#8B5CF6")
         let subtitle: String = {
             if isPayLaterOverdue, let due = primaryCreditLineDueText {
                 return "Overdue · \(due)"
             }
             if let due = primaryCreditLineDueText {
-                return due
+                return "\(due) · Available \(isBalanceHidden ? CurrencyFormatter.masked() : CurrencyFormatter.format(payLaterAvailable))"
             }
             return "Available \(isBalanceHidden ? CurrencyFormatter.masked() : CurrencyFormatter.format(payLaterAvailable))"
         }()
 
-        return HStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(accent.opacity(0.13))
-                    .frame(width: 38, height: 38)
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(accent.opacity(0.13))
+                        .frame(width: 38, height: 38)
 
-                Image(systemName: "creditcard.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(accent)
-            }
+                    Image(systemName: "creditcard.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(accent)
+                }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text("PayLater owed")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(AppTheme.textPrimary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("PayLater owed")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
 
-                Text(subtitle)
-                    .font(.system(size: 12, weight: isPayLaterOverdue ? .semibold : .regular))
-                    .foregroundStyle(isPayLaterOverdue ? AppTheme.danger : AppTheme.textSecondary)
+                    Text(subtitle)
+                        .font(.system(size: 12, weight: isPayLaterOverdue ? .semibold : .regular))
+                        .foregroundStyle(isPayLaterOverdue ? AppTheme.danger : AppTheme.textSecondary)
+                        .lineLimit(1)
+                }
+
+                Spacer(minLength: 8)
+
+                Text(isBalanceHidden ? CurrencyFormatter.masked() : CurrencyFormatter.format(payLaterOwed))
+                    .font(.system(size: 16, weight: .bold).monospacedDigit())
+                    .foregroundStyle(
+                        showRed
+                            ? AppTheme.danger
+                            : (payLaterOwed > .zero ? AppTheme.textPrimary : AppTheme.success)
+                    )
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+                    .contentTransition(.numericText())
             }
 
-            Spacer(minLength: 8)
-
-            Text(isBalanceHidden ? CurrencyFormatter.masked() : CurrencyFormatter.format(payLaterOwed))
-                .font(.system(size: 16, weight: .bold).monospacedDigit())
-                .foregroundStyle(
-                    isPayLaterOverdue
-                        ? AppTheme.danger
-                        : (payLaterOwed > .zero ? AppTheme.textPrimary : AppTheme.success)
-                )
-                .lineLimit(1)
-                .minimumScaleFactor(0.75)
-                .contentTransition(.numericText())
+            if let summary = primaryPayLaterDueSummary {
+                PayLaterDueSection(
+                    summary: summary,
+                    isMasked: isBalanceHidden
+                ) {
+                    isShowingPayAllDueSheet = true
+                }
+            }
         }
         .glassCard(cornerRadius: 20, padding: 14)
     }

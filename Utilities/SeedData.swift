@@ -439,8 +439,31 @@ enum SeedData {
             note: "Desk setup upgrade"
         )
 
+        let payLaterDueTarget = calendar.date(byAdding: .day, value: 4, to: referenceDate) ?? referenceDate
+        let payLaterDueDay = calendar.component(.day, from: payLaterDueTarget)
+        let payLaterStartComps = calendar.dateComponents([.year, .month], from: payLaterDueTarget)
+        let payLaterStart = calendar.date(from: payLaterStartComps) ?? referenceDate
+
+        let payLaterInstallment = Installment(
+            itemName: "Phone Case & Cable",
+            storeName: "Online Market",
+            iconName: "iphone",
+            totalAmount: CurrencyFormatter.decimal(from: "850.00"),
+            totalPayments: 3,
+            paidPayments: 0,
+            dueDayOfMonth: payLaterDueDay,
+            startDate: payLaterStart,
+            category: .shopping,
+            defaultAccountUUID: gcash.uuid,
+            note: "PayLater 3-month split",
+            paidWithPayLater: true,
+            payLaterAccountUUID: tiktokPayLater.uuid,
+            monthlyFee: CurrencyFormatter.decimal(from: "25.00")
+        )
+
         context.insert(onTrackInstallment)
         context.insert(overdueInstallment)
+        context.insert(payLaterInstallment)
 
         do {
             try context.save()

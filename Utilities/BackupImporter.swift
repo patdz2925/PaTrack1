@@ -277,7 +277,10 @@ enum BackupImporter {
                 category: ExpenseCategory(rawValue: dto.category) ?? .shopping,
                 defaultAccountUUID: dto.defaultAccountUUID.flatMap { UUID(uuidString: $0) },
                 note: dto.note,
-                createdAt: parseISO8601Date(dto.createdAt) ?? Date()
+                createdAt: parseISO8601Date(dto.createdAt) ?? Date(),
+                paidWithPayLater: dto.paidWithPayLater,
+                payLaterAccountUUID: dto.payLaterAccountUUID.flatMap { UUID(uuidString: $0) },
+                monthlyFee: CurrencyFormatter.decimal(from: dto.monthlyFee)
             )
             context.insert(installment)
             existingInstallmentUUIDs.insert(uuid)

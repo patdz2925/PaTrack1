@@ -276,7 +276,10 @@ enum BackupExporter {
                 category: installment.expenseCategory.rawValue,
                 defaultAccountUUID: installment.defaultAccountUUID?.uuidString,
                 note: installment.note,
-                createdAt: isoFormatter.string(from: installment.createdAt)
+                createdAt: isoFormatter.string(from: installment.createdAt),
+                paidWithPayLater: installment.paidWithPayLater,
+                payLaterAccountUUID: installment.payLaterAccountUUID?.uuidString,
+                monthlyFee: plainDecimalString(installment.safeMonthlyFee)
             )
         }
 
@@ -474,5 +477,73 @@ extension BackupExporter {
         let defaultAccountUUID: String?
         let note: String
         let createdAt: String
+        let paidWithPayLater: Bool
+        let payLaterAccountUUID: String?
+        let monthlyFee: String
+
+        init(
+            uuid: String,
+            itemName: String,
+            storeName: String,
+            iconName: String,
+            totalAmount: String,
+            perPaymentAmount: String,
+            remainingAmount: String,
+            totalPayments: Int,
+            paidPayments: Int,
+            dueDayOfMonth: Int,
+            startDate: String,
+            lastPaidDate: String?,
+            category: String,
+            defaultAccountUUID: String?,
+            note: String,
+            createdAt: String,
+            paidWithPayLater: Bool,
+            payLaterAccountUUID: String?,
+            monthlyFee: String
+        ) {
+            self.uuid = uuid
+            self.itemName = itemName
+            self.storeName = storeName
+            self.iconName = iconName
+            self.totalAmount = totalAmount
+            self.perPaymentAmount = perPaymentAmount
+            self.remainingAmount = remainingAmount
+            self.totalPayments = totalPayments
+            self.paidPayments = paidPayments
+            self.dueDayOfMonth = dueDayOfMonth
+            self.startDate = startDate
+            self.lastPaidDate = lastPaidDate
+            self.category = category
+            self.defaultAccountUUID = defaultAccountUUID
+            self.note = note
+            self.createdAt = createdAt
+            self.paidWithPayLater = paidWithPayLater
+            self.payLaterAccountUUID = payLaterAccountUUID
+            self.monthlyFee = monthlyFee
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.uuid = try container.decode(String.self, forKey: .uuid)
+            self.itemName = try container.decode(String.self, forKey: .itemName)
+            self.storeName = try container.decodeIfPresent(String.self, forKey: .storeName) ?? ""
+            self.iconName = try container.decodeIfPresent(String.self, forKey: .iconName) ?? "bag.fill"
+            self.totalAmount = try container.decodeIfPresent(String.self, forKey: .totalAmount) ?? "0.00"
+            self.perPaymentAmount = try container.decodeIfPresent(String.self, forKey: .perPaymentAmount) ?? "0.00"
+            self.remainingAmount = try container.decodeIfPresent(String.self, forKey: .remainingAmount) ?? "0.00"
+            self.totalPayments = try container.decodeIfPresent(Int.self, forKey: .totalPayments) ?? 1
+            self.paidPayments = try container.decodeIfPresent(Int.self, forKey: .paidPayments) ?? 0
+            self.dueDayOfMonth = try container.decodeIfPresent(Int.self, forKey: .dueDayOfMonth) ?? 1
+            self.startDate = try container.decodeIfPresent(String.self, forKey: .startDate) ?? ""
+            self.lastPaidDate = try container.decodeIfPresent(String.self, forKey: .lastPaidDate)
+            self.category = try container.decodeIfPresent(String.self, forKey: .category) ?? ExpenseCategory.shopping.rawValue
+            self.defaultAccountUUID = try container.decodeIfPresent(String.self, forKey: .defaultAccountUUID)
+            self.note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
+            self.createdAt = try container.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
+            self.paidWithPayLater = try container.decodeIfPresent(Bool.self, forKey: .paidWithPayLater) ?? false
+            self.payLaterAccountUUID = try container.decodeIfPresent(String.self, forKey: .payLaterAccountUUID)
+            self.monthlyFee = try container.decodeIfPresent(String.self, forKey: .monthlyFee) ?? "0.00"
+        }
     }
 }

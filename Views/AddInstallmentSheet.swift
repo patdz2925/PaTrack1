@@ -5,6 +5,8 @@ struct AddInstallmentSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
 
+    @Query(sort: \Account.sortOrder) private var accounts: [Account]
+
     private let editingInstallment: Installment?
 
     @State private var itemName: String
@@ -16,6 +18,9 @@ struct AddInstallmentSheet: View {
     @State private var startYear: Int
     @State private var selectedIcon: String
     @State private var note: String
+    @State private var paidWithPayLater: Bool
+    @State private var recordPurchaseOnPayLaterNow: Bool
+    @State private var monthlyFeeText: String
     @State private var isShowingDeleteConfirm: Bool = false
     @State private var isSaving: Bool = false
     @State private var saveErrorMessage: String? = nil
@@ -47,6 +52,13 @@ struct AddInstallmentSheet: View {
             _startYear = State(initialValue: comps.year ?? calendar.component(.year, from: Date()))
             _selectedIcon = State(initialValue: installment.iconName)
             _note = State(initialValue: installment.note)
+            _paidWithPayLater = State(initialValue: installment.paidWithPayLater)
+            _recordPurchaseOnPayLaterNow = State(initialValue: false)
+            _monthlyFeeText = State(
+                initialValue: installment.safeMonthlyFee > .zero
+                    ? BackupExporter.plainDecimalString(installment.safeMonthlyFee)
+                    : ""
+            )
         } else {
             let now = Date()
             let comps = calendar.dateComponents([.year, .month, .day], from: now)
@@ -60,7 +72,23 @@ struct AddInstallmentSheet: View {
             _startYear = State(initialValue: comps.year ?? 2026)
             _selectedIcon = State(initialValue: "bag.fill")
             _note = State(initialValue: "")
+            _paidWithPayLater = State(initialValue: false)
+            _recordPurchaseOnPayLaterNow = State(initialValue: true)
+            _monthlyFeeText = State(initialValue: "")
         }
+    }
+
+    private var payLaterAccount: Account? {
+        InstallmentPaymentHelper.payLaterAccount(for: editingInstallment, in: accounts)
+    }
+
+    private var parsedMonthlyFee: Decimal {
+        guard paidWithPayLater else { return .zero }
+        let trimmed = monthlyFeeText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, let parsed = CurrencyFormatter.parse(trimmed) else {
+            return .zero
+        }
+        return CurrencyFormatter.nonNegative(parsed)
     }
 
     private var trimmedItemName: String {
@@ -68,7 +96,15 @@ struct AddInstallmentSheet: View {
     }
 
     private var canSave: Bool {
-        !trimmedItemName.isEmpty && amountInput.isPositive && (2...36).contains(totalPayments)
+        guard !trimmedItemName.isEmpty,
+              amountInput.isPositive,
+              (2...36).contains(totalPayments) else {
+            return false
+        }
+        if paidWithPayLater && payLaterAccount == nil {
+            return false
+        }
+        return true
     }
 
     private var yearRange: [Int] {
@@ -115,6 +151,8 @@ struct AddInstallmentSheet: View {
 
                     AmountKeypadView(input: $amountInput)
 
+                    payLaterCard
+
                     itemDetailsCard
 
                     scheduleCard
@@ -130,6 +168,14 @@ struct AddInstallmentSheet: View {
         }
         .safeAreaInset(edge: .bottom) {
             saveFooter
+        }
+        .onChange(of: paidWithPayLater) { _, isPayLater in
+            if isPayLater,
+               editingInstallment == nil,
+               let payLater = payLaterAccount,
+               payLater.safeDueDay > 0 {
+                dueDayOfMonth = payLater.safeDueDay
+            }
         }
         .confirmationDialog(
             "Delete installment?",
@@ -192,20 +238,110 @@ struct AddInstallmentSheet: View {
                 .contentTransition(.numericText())
 
             if amountInput.isPositive {
+                let feeSuffix = parsedMonthlyFee > .zero
+                    ? " + \(CurrencyFormatter.format(parsedMonthlyFee)) fee"
+                    : ""
+
                 if previewFinalPayment != previewPerPayment {
-                    Text("\(CurrencyFormatter.format(previewPerPayment))/mo · Last payment \(CurrencyFormatter.format(previewFinalPayment))")
+                    Text("\(CurrencyFormatter.format(previewPerPayment))\(feeSuffix)/mo · Last \(CurrencyFormatter.format(previewFinalPayment))")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(AppTheme.accent)
                         .multilineTextAlignment(.center)
                 } else {
-                    Text("\(CurrencyFormatter.format(previewPerPayment)) × \(totalPayments) payments")
+                    Text("\(CurrencyFormatter.format(previewPerPayment))\(feeSuffix) × \(totalPayments) payments")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(AppTheme.accent)
+                        .multilineTextAlignment(.center)
                 }
             }
         }
         .frame(maxWidth: .infinity)
         .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
+    }
+
+    // MARK: - TikTok PayLater Card
+
+    private var payLaterCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Toggle(isOn: $paidWithPayLater.animation(.easeInOut(duration: 0.2))) {
+                HStack(spacing: 10) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(Color(hex: "#8B5CF6").opacity(0.14))
+                            .frame(width: 34, height: 34)
+                        Image(systemName: "creditcard.fill")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color(hex: "#8B5CF6"))
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Paid with TikTok PayLater")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Text("Monthly payments transfer from a wallet to PayLater.")
+                            .font(.system(size: 11))
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                }
+            }
+            .tint(AppTheme.accent)
+
+            if paidWithPayLater {
+                Divider()
+
+                if let payLater = payLaterAccount {
+                    HStack {
+                        Text("Credit Line Account")
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(AppTheme.textSecondary)
+                        Spacer()
+                        Text(payLater.name)
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(Color(hex: "#8B5CF6"))
+                    }
+                } else {
+                    Text("No PayLater credit-line account found.")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(AppTheme.danger)
+                }
+
+                if editingInstallment == nil {
+                    Divider()
+
+                    Toggle(isOn: $recordPurchaseOnPayLaterNow) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Record the purchase on PayLater now")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Text("Turn off if this purchase is already counted in your PayLater balance.")
+                                .font(.system(size: 11))
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                    }
+                    .tint(AppTheme.accent)
+                }
+
+                Divider()
+
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Monthly Fee (optional)")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AppTheme.textSecondary)
+
+                    HStack(spacing: 6) {
+                        Text(CurrencyFormatter.symbol)
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundStyle(AppTheme.textSecondary)
+
+                        TextField("0.00", text: $monthlyFeeText)
+                            .font(.system(size: 15, weight: .medium).monospacedDigit())
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .keyboardType(.decimalPad)
+                    }
+                }
+            }
+        }
+        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
     }
 
     // MARK: - Item Details
@@ -375,7 +511,7 @@ struct AddInstallmentSheet: View {
             .foregroundStyle(AppTheme.danger)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 14)
-            .paTrackCardSurface(cornerRadius: 18)
+            .opaqueGlassCardSurface(cornerRadius: 18)
         }
         .buttonStyle(ScalePressButtonStyle())
     }
@@ -415,8 +551,12 @@ struct AddInstallmentSheet: View {
         let amount = amountInput.decimalValue
         let trimmedStore = storeName.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        let resolvedFee = parsedMonthlyFee
+        let targetPayLater = paidWithPayLater ? payLaterAccount : nil
 
         var insertedInstallment: Installment? = nil
+        var insertedPurchaseTx: Transaction? = nil
+
         if let existing = editingInstallment {
             existing.itemName = trimmedItemName
             existing.storeName = trimmedStore
@@ -427,6 +567,9 @@ struct AddInstallmentSheet: View {
             existing.dueDayOfMonth = dueDayOfMonth
             existing.startDate = resolvedStartDate
             existing.note = trimmedNote
+            existing.paidWithPayLater = paidWithPayLater
+            existing.payLaterAccountUUID = paidWithPayLater ? (existing.payLaterAccountUUID ?? targetPayLater?.uuid) : nil
+            existing.monthlyFee = resolvedFee
         } else {
             let installment = Installment(
                 itemName: trimmedItemName,
@@ -438,10 +581,28 @@ struct AddInstallmentSheet: View {
                 dueDayOfMonth: dueDayOfMonth,
                 startDate: resolvedStartDate,
                 category: .shopping,
-                note: trimmedNote
+                note: trimmedNote,
+                paidWithPayLater: paidWithPayLater,
+                payLaterAccountUUID: targetPayLater?.uuid,
+                monthlyFee: resolvedFee
             )
             modelContext.insert(installment)
             insertedInstallment = installment
+
+            if paidWithPayLater, recordPurchaseOnPayLaterNow, let payLater = targetPayLater {
+                let purchaseTx = Transaction(
+                    kind: .expense,
+                    amount: amount,
+                    categoryRawValue: ExpenseCategory.shopping.rawValue,
+                    title: "",
+                    note: trimmedItemName,
+                    date: Date(),
+                    accountNameSnapshot: payLater.name
+                )
+                modelContext.insert(purchaseTx)
+                purchaseTx.account = payLater
+                insertedPurchaseTx = purchaseTx
+            }
         }
 
         do {
@@ -449,6 +610,9 @@ struct AddInstallmentSheet: View {
             Haptics.impactLight()
             dismiss()
         } catch {
+            if let insertedPurchaseTx {
+                modelContext.delete(insertedPurchaseTx)
+            }
             if let insertedInstallment {
                 modelContext.delete(insertedInstallment)
             }
@@ -486,28 +650,46 @@ struct MarkInstallmentPaidSheet: View {
     @State private var isSaving: Bool = false
     @State private var saveErrorMessage: String? = nil
 
-    private var activeAccounts: [Account] {
-        accounts.filter { !$0.isArchived }
+    private var eligibleAccounts: [Account] {
+        let active = accounts.filter { !$0.isArchived }
+        if installment.paidWithPayLater {
+            return active.filter { !$0.isCreditLine }
+        }
+        return active
     }
 
     private var selectedAccount: Account? {
         if let selectedAccountUUID,
-           let match = activeAccounts.first(where: { $0.uuid == selectedAccountUUID }) {
+           let match = eligibleAccounts.first(where: { $0.uuid == selectedAccountUUID }) {
             return match
         }
-        return BalanceCalculator.defaultAccount(from: activeAccounts)
+        return BalanceCalculator.defaultAccount(from: eligibleAccounts)
     }
 
     private var nextPaymentNumber: Int {
         min(installment.safePaidPayments + 1, installment.safeTotalPayments)
     }
 
-    private var paymentAmount: Decimal {
+    private var principalAmount: Decimal {
         installment.nextPaymentAmount
     }
 
+    private var monthlyFee: Decimal {
+        installment.paidWithPayLater ? installment.safeMonthlyFee : .zero
+    }
+
+    private var totalOutflow: Decimal {
+        installment.nextPaymentTotalWithFee
+    }
+
     private var canConfirm: Bool {
-        !installment.isCompleted && paymentAmount > .zero && selectedAccount != nil
+        guard !installment.isCompleted, principalAmount > .zero, selectedAccount != nil else {
+            return false
+        }
+        if installment.paidWithPayLater {
+            return InstallmentPaymentHelper.payLaterAccount(for: installment, in: accounts) != nil
+        }
+        return true
     }
 
     var body: some View {
@@ -520,7 +702,7 @@ struct MarkInstallmentPaidSheet: View {
                         dismiss()
                     }
                     Spacer()
-                    Text("Mark as Paid")
+                    Text(installment.paidWithPayLater ? "Pay PayLater Plan" : "Mark as Paid")
                         .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(AppTheme.textPrimary)
                     Spacer()
@@ -536,31 +718,47 @@ struct MarkInstallmentPaidSheet: View {
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(AppTheme.textSecondary)
 
-                    Text(CurrencyFormatter.format(paymentAmount))
+                    Text(CurrencyFormatter.format(totalOutflow))
                         .font(.system(size: 34, weight: .bold).monospacedDigit())
-                        .foregroundStyle(AppTheme.danger)
+                        .foregroundStyle(installment.paidWithPayLater ? AppTheme.accent : AppTheme.danger)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
                         .padding(.top, 4)
 
-                    Text("Creates a Shopping expense and advances progress.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(AppTheme.textSecondary)
+                    if installment.paidWithPayLater {
+                        if monthlyFee > .zero {
+                            Text("Transfers \(CurrencyFormatter.format(principalAmount)) to PayLater + \(CurrencyFormatter.format(monthlyFee)) Bills fee.")
+                                .font(.system(size: 12))
+                                .foregroundStyle(AppTheme.textSecondary)
+                                .multilineTextAlignment(.center)
+                        } else {
+                            Text("Transfers \(CurrencyFormatter.format(principalAmount)) to TikTok PayLater and advances progress.")
+                                .font(.system(size: 12))
+                                .foregroundStyle(AppTheme.textSecondary)
+                                .multilineTextAlignment(.center)
+                        }
+                    } else {
+                        Text("Creates a Shopping expense and advances progress.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("Pay From Account")
+                    Text(installment.paidWithPayLater ? "Source Account" : "Pay From Account")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(AppTheme.textSecondary)
 
-                    if activeAccounts.isEmpty {
-                        Text("No active accounts available.")
+                    if eligibleAccounts.isEmpty {
+                        Text("No eligible wallet accounts available.")
                             .font(.system(size: 13))
                             .foregroundStyle(AppTheme.danger)
                     } else {
                         ScrollView(.horizontal, showsIndicators: false) {
                             HStack(spacing: 8) {
-                                ForEach(activeAccounts) { account in
+                                ForEach(eligibleAccounts) { account in
                                     let isSelected = selectedAccount?.uuid == account.uuid
                                     let accent = Color(hex: account.colorHex)
 
@@ -614,14 +812,14 @@ struct MarkInstallmentPaidSheet: View {
             .padding(.top, 14)
             .padding(.bottom, 16)
         }
-        .presentationDetents([.height(440), .medium])
+        .presentationDetents([.height(470), .medium])
         .onAppear {
             if selectedAccountUUID == nil {
                 if let preferred = installment.defaultAccountUUID,
-                   activeAccounts.contains(where: { $0.uuid == preferred }) {
+                   eligibleAccounts.contains(where: { $0.uuid == preferred }) {
                     selectedAccountUUID = preferred
                 } else {
-                    selectedAccountUUID = BalanceCalculator.defaultAccount(from: activeAccounts)?.uuid
+                    selectedAccountUUID = BalanceCalculator.defaultAccount(from: eligibleAccounts)?.uuid
                 }
             }
         }
@@ -646,35 +844,21 @@ struct MarkInstallmentPaidSheet: View {
         let previousLastPaid = installment.lastPaidDate
         let previousDefaultAccount = installment.defaultAccountUUID
 
-        let paidStep = nextPaymentNumber
-        let amount = paymentAmount
-        let now = Date()
-        let expenseNote = "\(installment.itemName) \(paidStep) of \(installment.safeTotalPayments)"
-
-        let expense = Transaction(
-            kind: .expense,
-            amount: amount,
-            categoryRawValue: ExpenseCategory.shopping.rawValue,
-            title: "",
-            note: expenseNote,
-            date: now,
-            accountNameSnapshot: account.name,
-            linkedInstallmentUUID: installment.uuid
-        )
-
-        modelContext.insert(expense)
-        expense.account = account
-
-        installment.paidPayments = paidStep
-        installment.lastPaidDate = now
-        installment.defaultAccountUUID = account.uuid
-
+        var stagedTransactions: [Transaction] = []
         do {
+            stagedTransactions = try InstallmentPaymentHelper.stagePayment(
+                for: installment,
+                sourceAccount: account,
+                allAccounts: accounts,
+                in: modelContext
+            )
             try modelContext.save()
             Haptics.notifySuccess()
             dismiss()
         } catch {
-            modelContext.delete(expense)
+            for tx in stagedTransactions {
+                modelContext.delete(tx)
+            }
             installment.paidPayments = previousPaid
             installment.lastPaidDate = previousLastPaid
             installment.defaultAccountUUID = previousDefaultAccount
