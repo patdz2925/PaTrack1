@@ -123,9 +123,13 @@ struct PayLaterDueSection: View {
                         .font(.system(size: 11, weight: overdue ? .bold : .regular))
                         .foregroundStyle(overdue ? AppTheme.danger : AppTheme.textSecondary)
 
-                    if plan.safeMonthlyFee > .zero {
+                    if plan.hasComputedMonthlyTotal && plan.nextPaymentInterestAmount > .zero {
+                        Text("incl. interest \(CurrencyFormatter.format(plan.nextPaymentInterestAmount))")
+                            .font(.system(size: 10, weight: .medium).monospacedDigit())
+                            .foregroundStyle(AppTheme.textTertiary)
+                    } else if !plan.hasComputedMonthlyTotal && plan.safeMonthlyFee > .zero {
                         Text("incl. \(CurrencyFormatter.format(plan.safeMonthlyFee)) fee")
-                            .font(.system(size: 10, weight: .medium))
+                            .font(.system(size: 10, weight: .medium).monospacedDigit())
                             .foregroundStyle(AppTheme.textTertiary)
                     }
                 }
@@ -201,12 +205,21 @@ struct PayAllPayLaterDueSheet: View {
         CurrencyFormatter.rounded(duePlans.reduce(Decimal.zero) { $0 + $1.nextPaymentAmount })
     }
 
-    private var totalFees: Decimal {
-        CurrencyFormatter.rounded(duePlans.reduce(Decimal.zero) { $0 + $1.safeMonthlyFee })
+    private var totalInterestAndFees: Decimal {
+        CurrencyFormatter.rounded(duePlans.reduce(Decimal.zero) { $0 + $1.nextPaymentExtraAmount })
     }
 
     private var grandTotal: Decimal {
-        CurrencyFormatter.rounded(totalPrincipal + totalFees)
+        CurrencyFormatter.rounded(duePlans.reduce(Decimal.zero) { $0 + $1.nextPaymentTotalWithFee })
+    }
+
+    private var extraSummaryLabel: String {
+        let hasInterest = duePlans.contains { $0.hasComputedMonthlyTotal && $0.nextPaymentInterestAmount > .zero }
+        let hasLegacyFee = duePlans.contains { !$0.hasComputedMonthlyTotal && $0.safeMonthlyFee > .zero }
+        if hasInterest && hasLegacyFee {
+            return "Bills interest & fees"
+        }
+        return hasInterest ? "Bills interest" : "Bills fees"
     }
 
     private var canConfirm: Bool {
@@ -242,8 +255,8 @@ struct PayAllPayLaterDueSheet: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.65)
 
-                        if totalFees > .zero {
-                            Text("Transfers \(CurrencyFormatter.format(totalPrincipal)) to PayLater + \(CurrencyFormatter.format(totalFees)) Bills fees.")
+                        if totalInterestAndFees > .zero {
+                            Text("Transfers \(CurrencyFormatter.format(totalPrincipal)) to PayLater + \(CurrencyFormatter.format(totalInterestAndFees)) \(extraSummaryLabel).")
                                 .font(.system(size: 12))
                                 .foregroundStyle(AppTheme.textSecondary)
                                 .multilineTextAlignment(.center)
@@ -316,7 +329,17 @@ struct PayAllPayLaterDueSheet: View {
                                         .font(.system(size: 14, weight: .semibold))
                                         .foregroundStyle(overdue ? AppTheme.danger : AppTheme.textPrimary)
 
-                                    Text("Payment \(nextNum) of \(plan.safeTotalPayments)\(plan.safeMonthlyFee > .zero ? " · +\(CurrencyFormatter.format(plan.safeMonthlyFee)) fee" : "")")
+                                    let extraSuffix: String = {
+                                        if plan.hasComputedMonthlyTotal && plan.nextPaymentInterestAmount > .zero {
+                                            return " · incl. interest \(CurrencyFormatter.format(plan.nextPaymentInterestAmount))"
+                                        }
+                                        if !plan.hasComputedMonthlyTotal && plan.safeMonthlyFee > .zero {
+                                            return " · +\(CurrencyFormatter.format(plan.safeMonthlyFee)) fee"
+                                        }
+                                        return ""
+                                    }()
+
+                                    Text("Payment \(nextNum) of \(plan.safeTotalPayments)\(extraSuffix)")
                                         .font(.system(size: 12))
                                         .foregroundStyle(AppTheme.textSecondary)
                                 }

@@ -197,6 +197,9 @@ enum SeedData {
             createdAt: referenceDate
         )
 
+        let payLaterDueTarget = calendar.date(byAdding: .day, value: 4, to: referenceDate) ?? referenceDate
+        let payLaterDueDay = calendar.component(.day, from: payLaterDueTarget)
+
         let tiktokPayLater = Account(
             name: "TikTok PayLater",
             iconName: "creditcard.fill",
@@ -207,7 +210,7 @@ enum SeedData {
             createdAt: referenceDate,
             isCreditLine: true,
             creditLimit: CurrencyFormatter.decimal(from: "3000.00"),
-            dueDay: 0
+            dueDay: payLaterDueDay
         )
 
         context.insert(cash)
@@ -310,6 +313,42 @@ enum SeedData {
                     title: "Phone Case & Cable",
                     note: "PayLater checkout",
                     date: dateInCurrentMonth(daysBeforeToday: 2, referenceDate: referenceDate, calendar: calendar),
+                    accountNameSnapshot: tiktokPayLater.name
+                ),
+                tiktokPayLater
+            ),
+            (
+                Transaction(
+                    kind: .expense,
+                    amount: CurrencyFormatter.decimal(from: "329.00"),
+                    categoryRawValue: ExpenseCategory.shopping.rawValue,
+                    title: "",
+                    note: "Canvas Tote Bag",
+                    date: dateInCurrentMonth(daysBeforeToday: 2, referenceDate: referenceDate, calendar: calendar),
+                    accountNameSnapshot: tiktokPayLater.name
+                ),
+                tiktokPayLater
+            ),
+            (
+                Transaction(
+                    kind: .expense,
+                    amount: CurrencyFormatter.decimal(from: "385.20"),
+                    categoryRawValue: ExpenseCategory.shopping.rawValue,
+                    title: "",
+                    note: "Mini Desk Fan",
+                    date: dateInCurrentMonth(daysBeforeToday: 1, referenceDate: referenceDate, calendar: calendar),
+                    accountNameSnapshot: tiktokPayLater.name
+                ),
+                tiktokPayLater
+            ),
+            (
+                Transaction(
+                    kind: .expense,
+                    amount: CurrencyFormatter.decimal(from: "329.00"),
+                    categoryRawValue: ExpenseCategory.shopping.rawValue,
+                    title: "",
+                    note: "Phone Stand",
+                    date: dateInCurrentMonth(daysBeforeToday: 1, referenceDate: referenceDate, calendar: calendar),
                     accountNameSnapshot: tiktokPayLater.name
                 ),
                 tiktokPayLater
@@ -439,8 +478,6 @@ enum SeedData {
             note: "Desk setup upgrade"
         )
 
-        let payLaterDueTarget = calendar.date(byAdding: .day, value: 4, to: referenceDate) ?? referenceDate
-        let payLaterDueDay = calendar.component(.day, from: payLaterDueTarget)
         let payLaterStartComps = calendar.dateComponents([.year, .month], from: payLaterDueTarget)
         let payLaterStart = calendar.date(from: payLaterStartComps) ?? referenceDate
 
@@ -461,9 +498,82 @@ enum SeedData {
             monthlyFee: CurrencyFormatter.decimal(from: "25.00")
         )
 
+        // PayLater calculator self-check sample plans (6% flat monthly rate)
+        let calc1 = PayLaterInstallmentCalculator.calculate(
+            price: CurrencyFormatter.decimal(from: "329.00"),
+            months: 3,
+            flatMonthlyRatePercent: Decimal(6)
+        )
+        let payLaterSample1 = Installment(
+            itemName: "Canvas Tote Bag",
+            storeName: "TikTok Shop",
+            iconName: "bag.fill",
+            totalAmount: calc1.originalPrice,
+            totalPayments: calc1.months,
+            paidPayments: 0,
+            dueDayOfMonth: payLaterDueDay,
+            startDate: payLaterStart,
+            category: .shopping,
+            defaultAccountUUID: gcash.uuid,
+            note: "3-month PayLater plan (6%/mo)",
+            paidWithPayLater: true,
+            payLaterAccountUUID: tiktokPayLater.uuid,
+            flatMonthlyRate: calc1.flatMonthlyRatePercent,
+            monthlyPaymentTotal: calc1.monthlyPayment
+        )
+
+        let calc2 = PayLaterInstallmentCalculator.calculate(
+            price: CurrencyFormatter.decimal(from: "385.20"),
+            months: 3,
+            flatMonthlyRatePercent: Decimal(6)
+        )
+        let payLaterSample2 = Installment(
+            itemName: "Mini Desk Fan",
+            storeName: "TikTok Shop",
+            iconName: "bag.fill",
+            totalAmount: calc2.originalPrice,
+            totalPayments: calc2.months,
+            paidPayments: 0,
+            dueDayOfMonth: payLaterDueDay,
+            startDate: payLaterStart,
+            category: .shopping,
+            defaultAccountUUID: gcash.uuid,
+            note: "3-month PayLater plan (6%/mo)",
+            paidWithPayLater: true,
+            payLaterAccountUUID: tiktokPayLater.uuid,
+            flatMonthlyRate: calc2.flatMonthlyRatePercent,
+            monthlyPaymentTotal: calc2.monthlyPayment
+        )
+
+        let calc3 = PayLaterInstallmentCalculator.calculate(
+            price: CurrencyFormatter.decimal(from: "329.00"),
+            months: 1,
+            flatMonthlyRatePercent: Decimal(6)
+        )
+        let payLaterSample3 = Installment(
+            itemName: "Phone Stand",
+            storeName: "TikTok Shop",
+            iconName: "iphone",
+            totalAmount: calc3.originalPrice,
+            totalPayments: calc3.months,
+            paidPayments: 0,
+            dueDayOfMonth: payLaterDueDay,
+            startDate: payLaterStart,
+            category: .shopping,
+            defaultAccountUUID: gcash.uuid,
+            note: "1-month PayLater plan (6%/mo)",
+            paidWithPayLater: true,
+            payLaterAccountUUID: tiktokPayLater.uuid,
+            flatMonthlyRate: calc3.flatMonthlyRatePercent,
+            monthlyPaymentTotal: calc3.monthlyPayment
+        )
+
         context.insert(onTrackInstallment)
         context.insert(overdueInstallment)
         context.insert(payLaterInstallment)
+        context.insert(payLaterSample1)
+        context.insert(payLaterSample2)
+        context.insert(payLaterSample3)
 
         do {
             try context.save()

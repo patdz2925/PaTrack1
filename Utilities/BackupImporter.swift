@@ -280,7 +280,9 @@ enum BackupImporter {
                 createdAt: parseISO8601Date(dto.createdAt) ?? Date(),
                 paidWithPayLater: dto.paidWithPayLater,
                 payLaterAccountUUID: dto.payLaterAccountUUID.flatMap { UUID(uuidString: $0) },
-                monthlyFee: CurrencyFormatter.decimal(from: dto.monthlyFee)
+                monthlyFee: CurrencyFormatter.decimal(from: dto.monthlyFee),
+                flatMonthlyRate: parseRateDecimal(dto.flatMonthlyRate),
+                monthlyPaymentTotal: CurrencyFormatter.decimal(from: dto.monthlyPaymentTotal)
             )
             context.insert(installment)
             existingInstallmentUUIDs.insert(uuid)
@@ -301,6 +303,20 @@ enum BackupImporter {
             installmentsImported: installmentsImported,
             installmentsSkipped: installmentsSkipped
         )
+    }
+
+    private static func parseRateDecimal(_ rawString: String) -> Decimal {
+        let cleaned = rawString
+            .replacingOccurrences(of: "%", with: "")
+            .replacingOccurrences(of: ",", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty,
+              let value = Decimal(string: cleaned, locale: Locale(identifier: "en_US_POSIX")),
+              !value.isNaN,
+              value >= .zero else {
+            return .zero
+        }
+        return PayLaterInstallmentCalculator.roundHalfUp(value, scale: 4)
     }
 
     private static func parseISO8601Date(_ string: String) -> Date? {

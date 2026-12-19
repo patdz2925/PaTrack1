@@ -241,7 +241,7 @@ struct UtangInstallmentsView: View {
             }
         } message: {
             if let installment = pendingUndoInstallment {
-                Text("Move \"\(installment.itemName)\" back from \(installment.safePaidPayments) of \(installment.safeTotalPayments) and remove its linked expense transaction?")
+                Text("Move \"\(installment.itemName)\" back from \(installment.safePaidPayments) of \(installment.safeTotalPayments) and remove its linked payment transaction(s)?")
             }
         }
         .alert(
@@ -575,7 +575,9 @@ struct UtangInstallmentsView: View {
         let overdue = installment.isOverdue()
         let completed = installment.isCompleted
         let tint: Color = completed ? AppTheme.success : (overdue ? AppTheme.danger : AppTheme.accent)
-        let displayPayment = completed ? installment.perPaymentAmount : installment.nextPaymentTotalWithFee
+        let displayPayment = installment.displayMonthlyPayment
+        let displayInterest = installment.displayMonthlyInterest
+        let showLegacyFee = !installment.hasComputedMonthlyTotal && installment.paidWithPayLater && installment.safeMonthlyFee > .zero
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
@@ -607,9 +609,9 @@ struct UtangInstallmentsView: View {
                     }
 
                     Text(
-                        installment.paidWithPayLater && installment.safeMonthlyFee > .zero
+                        showLegacyFee
                             ? "\(installment.storeName.isEmpty ? "PayLater Plan" : installment.storeName) · +\(CurrencyFormatter.format(installment.safeMonthlyFee)) fee/mo"
-                            : (installment.storeName.isEmpty ? "Installment Plan" : installment.storeName)
+                            : (installment.storeName.isEmpty ? (installment.paidWithPayLater ? "PayLater Plan" : "Installment Plan") : installment.storeName)
                     )
                     .font(.system(size: 13))
                     .foregroundStyle(AppTheme.textSecondary)
@@ -618,10 +620,17 @@ struct UtangInstallmentsView: View {
 
                 Spacer(minLength: 6)
 
-                VStack(alignment: .trailing, spacing: 3) {
+                VStack(alignment: .trailing, spacing: 2) {
                     Text("-\(CurrencyFormatter.format(displayPayment))")
                         .font(.system(size: 15, weight: .bold).monospacedDigit())
                         .foregroundStyle(completed ? AppTheme.textSecondary : (overdue ? AppTheme.danger : AppTheme.textPrimary))
+
+                    if installment.hasComputedMonthlyTotal && displayInterest > .zero {
+                        Text("incl. interest \(CurrencyFormatter.format(displayInterest))")
+                            .font(.system(size: 10, weight: .medium).monospacedDigit())
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .lineLimit(1)
+                    }
 
                     if completed {
                         Text("Completed")
@@ -891,14 +900,19 @@ private struct TotalIOweBreakdownSheet: View {
         for plan in installments where plan.paidWithPayLater && !plan.isCompleted {
             guard let nextDue = plan.nextDueDate() else { continue }
             let overdue = plan.isOverdue()
-            let feeNote = plan.safeMonthlyFee > .zero
-                ? " · +\(CurrencyFormatter.format(plan.safeMonthlyFee)) fee"
-                : ""
+            let extraNote: String
+            if plan.hasComputedMonthlyTotal && plan.nextPaymentInterestAmount > .zero {
+                extraNote = " · incl. interest \(CurrencyFormatter.format(plan.nextPaymentInterestAmount))"
+            } else if !plan.hasComputedMonthlyTotal && plan.safeMonthlyFee > .zero {
+                extraNote = " · +\(CurrencyFormatter.format(plan.safeMonthlyFee)) fee"
+            } else {
+                extraNote = ""
+            }
             items.append(
                 UpcomingDueItem(
                     id: "plan-\(plan.uuid.uuidString)",
                     title: plan.itemName,
-                    subtitle: "PayLater · \(plan.progressText)\(feeNote)",
+                    subtitle: "PayLater · \(plan.progressText)\(extraNote)",
                     amount: plan.nextPaymentTotalWithFee,
                     dueDate: nextDue,
                     isOverdue: overdue,

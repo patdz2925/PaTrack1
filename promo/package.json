@@ -1,0 +1,27 @@
+{
+  "name": "patrack-promo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vertical (9:16) and Wide (16:9) promo videos for PaTrack built with Remotion",
+  "scripts": {
+    "scan": "node scripts/scan-assets.mjs",
+    "dev": "npm run scan && remotion studio",
+    "render:vertical": "npm run scan && remotion render src/index.ts PromoVertical out/patrack-promo-9x16.mp4 --codec=h264 --audio-codec=aac",
+    "render:wide": "npm run scan && remotion render src/index.ts PromoWide out/patrack-promo-16x9.mp4 --codec=h264 --audio-codec=aac",
+    "render:all": "npm run render:vertical && npm run render:wide",
+    "render": "npm run render:vertical",
+    "typecheck": "npm run scan && tsc --noEmit"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.286",
+    "@remotion/google-fonts": "4.0.286",
+    "@remotion/transitions": "4.0.286",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "4.0.286"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.1",
+    "typescript": "^5.7.3"
+  }
+}

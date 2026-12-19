@@ -13,6 +13,7 @@ struct AddInstallmentSheet: View {
     @State private var storeName: String
     @State private var amountInput: AmountInputState
     @State private var totalPayments: Int
+    @State private var isCustomPayLaterTerm: Bool
     @State private var dueDayOfMonth: Int
     @State private var startMonth: Int
     @State private var startYear: Int
@@ -20,7 +21,8 @@ struct AddInstallmentSheet: View {
     @State private var note: String
     @State private var paidWithPayLater: Bool
     @State private var recordPurchaseOnPayLaterNow: Bool
-    @State private var monthlyFeeText: String
+    @State private var flatMonthlyRateText: String
+    @State private var actualMonthlyOverrideText: String
     @State private var isShowingDeleteConfirm: Bool = false
     @State private var isSaving: Bool = false
     @State private var saveErrorMessage: String? = nil
@@ -42,11 +44,37 @@ struct AddInstallmentSheet: View {
         if let installment = editingInstallment {
             let firstDue = installment.firstDueDate(calendar: calendar)
             let comps = calendar.dateComponents([.year, .month], from: firstDue)
+            let clampedMonths = installment.paidWithPayLater
+                ? min(max(installment.safeTotalPayments, 1), 12)
+                : min(max(installment.safeTotalPayments, 2), 36)
+
+            let isCustomTerm = installment.paidWithPayLater && clampedMonths != 1 && clampedMonths != 3
+
+            let initialRateText: String
+            let initialOverrideText: String
+            if installment.paidWithPayLater && installment.hasComputedMonthlyTotal {
+                let rate = installment.safeFlatMonthlyRate
+                initialRateText = Self.plainRateInputString(rate)
+                let formulaCheck = PayLaterInstallmentCalculator.calculate(
+                    price: installment.totalAmount,
+                    months: clampedMonths,
+                    flatMonthlyRatePercent: rate
+                )
+                if formulaCheck.monthlyPayment != installment.safeMonthlyPaymentTotal {
+                    initialOverrideText = BackupExporter.plainDecimalString(installment.safeMonthlyPaymentTotal)
+                } else {
+                    initialOverrideText = ""
+                }
+            } else {
+                initialRateText = "6"
+                initialOverrideText = ""
+            }
 
             _itemName = State(initialValue: installment.itemName)
             _storeName = State(initialValue: installment.storeName)
             _amountInput = State(initialValue: AmountInputState(initialAmount: installment.totalAmount))
-            _totalPayments = State(initialValue: min(max(installment.safeTotalPayments, 2), 36))
+            _totalPayments = State(initialValue: clampedMonths)
+            _isCustomPayLaterTerm = State(initialValue: isCustomTerm)
             _dueDayOfMonth = State(initialValue: installment.safeDueDayOfMonth)
             _startMonth = State(initialValue: comps.month ?? 1)
             _startYear = State(initialValue: comps.year ?? calendar.component(.year, from: Date()))
@@ -54,11 +82,8 @@ struct AddInstallmentSheet: View {
             _note = State(initialValue: installment.note)
             _paidWithPayLater = State(initialValue: installment.paidWithPayLater)
             _recordPurchaseOnPayLaterNow = State(initialValue: false)
-            _monthlyFeeText = State(
-                initialValue: installment.safeMonthlyFee > .zero
-                    ? BackupExporter.plainDecimalString(installment.safeMonthlyFee)
-                    : ""
-            )
+            _flatMonthlyRateText = State(initialValue: initialRateText)
+            _actualMonthlyOverrideText = State(initialValue: initialOverrideText)
         } else {
             let now = Date()
             let comps = calendar.dateComponents([.year, .month, .day], from: now)
@@ -67,6 +92,7 @@ struct AddInstallmentSheet: View {
             _storeName = State(initialValue: "")
             _amountInput = State(initialValue: AmountInputState())
             _totalPayments = State(initialValue: 4)
+            _isCustomPayLaterTerm = State(initialValue: false)
             _dueDayOfMonth = State(initialValue: min(max(comps.day ?? 15, 1), 31))
             _startMonth = State(initialValue: comps.month ?? 1)
             _startYear = State(initialValue: comps.year ?? 2026)
@@ -74,7 +100,8 @@ struct AddInstallmentSheet: View {
             _note = State(initialValue: "")
             _paidWithPayLater = State(initialValue: false)
             _recordPurchaseOnPayLaterNow = State(initialValue: true)
-            _monthlyFeeText = State(initialValue: "")
+            _flatMonthlyRateText = State(initialValue: "6")
+            _actualMonthlyOverrideText = State(initialValue: "")
         }
     }
 
@@ -82,23 +109,52 @@ struct AddInstallmentSheet: View {
         InstallmentPaymentHelper.payLaterAccount(for: editingInstallment, in: accounts)
     }
 
-    private var parsedMonthlyFee: Decimal {
-        guard paidWithPayLater else { return .zero }
-        let trimmed = monthlyFeeText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let parsed = CurrencyFormatter.parse(trimmed) else {
+    private var parsedFlatMonthlyRate: Decimal {
+        let cleaned = flatMonthlyRateText
+            .replacingOccurrences(of: "%", with: "")
+            .replacingOccurrences(of: ",", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !cleaned.isEmpty,
+              let value = Decimal(string: cleaned, locale: Locale(identifier: "en_US_POSIX")),
+              !value.isNaN,
+              value >= .zero else {
             return .zero
         }
-        return CurrencyFormatter.nonNegative(parsed)
+        return PayLaterInstallmentCalculator.roundHalfUp(value, scale: 4)
+    }
+
+    private var parsedActualMonthlyOverride: Decimal? {
+        guard paidWithPayLater else { return nil }
+        let trimmed = actualMonthlyOverrideText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+              let parsed = CurrencyFormatter.parse(trimmed),
+              parsed > .zero else {
+            return nil
+        }
+        return parsed
+    }
+
+    private var payLaterCalculation: PayLaterInstallmentCalculation {
+        PayLaterInstallmentCalculator.calculate(
+            price: amountInput.decimalValue,
+            months: max(1, totalPayments),
+            flatMonthlyRatePercent: parsedFlatMonthlyRate,
+            actualMonthlyOverride: parsedActualMonthlyOverride
+        )
     }
 
     private var trimmedItemName: String {
         itemName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
+    private var validPaymentsRange: ClosedRange<Int> {
+        paidWithPayLater ? 1...12 : 2...36
+    }
+
     private var canSave: Bool {
         guard !trimmedItemName.isEmpty,
               amountInput.isPositive,
-              (2...36).contains(totalPayments) else {
+              validPaymentsRange.contains(totalPayments) else {
             return false
         }
         if paidWithPayLater && payLaterAccount == nil {
@@ -121,12 +177,12 @@ struct AddInstallmentSheet: View {
 
     private var previewPerPayment: Decimal {
         guard amountInput.isPositive else { return .zero }
-        return CurrencyFormatter.rounded(amountInput.decimalValue / Decimal(totalPayments))
+        return CurrencyFormatter.rounded(amountInput.decimalValue / Decimal(max(1, totalPayments)))
     }
 
     private var previewFinalPayment: Decimal {
         guard amountInput.isPositive else { return .zero }
-        let priorTotal = CurrencyFormatter.rounded(previewPerPayment * Decimal(totalPayments - 1))
+        let priorTotal = CurrencyFormatter.rounded(previewPerPayment * Decimal(max(0, totalPayments - 1)))
         let remainder = amountInput.decimalValue - priorTotal
         return remainder > .zero ? CurrencyFormatter.rounded(remainder) : .zero
     }
@@ -153,6 +209,10 @@ struct AddInstallmentSheet: View {
 
                     payLaterCard
 
+                    if paidWithPayLater && amountInput.isPositive {
+                        payLaterBreakdownCard
+                    }
+
                     itemDetailsCard
 
                     scheduleCard
@@ -170,11 +230,24 @@ struct AddInstallmentSheet: View {
             saveFooter
         }
         .onChange(of: paidWithPayLater) { _, isPayLater in
-            if isPayLater,
-               editingInstallment == nil,
-               let payLater = payLaterAccount,
-               payLater.safeDueDay > 0 {
-                dueDayOfMonth = payLater.safeDueDay
+            if isPayLater {
+                if editingInstallment == nil {
+                    if totalPayments != 1 && totalPayments != 3 {
+                        totalPayments = 3
+                        isCustomPayLaterTerm = false
+                    }
+                    if let payLater = payLaterAccount, payLater.safeDueDay > 0 {
+                        dueDayOfMonth = payLater.safeDueDay
+                    }
+                } else {
+                    totalPayments = min(max(totalPayments, 1), 12)
+                    isCustomPayLaterTerm = (totalPayments != 1 && totalPayments != 3)
+                }
+            } else {
+                isCustomPayLaterTerm = false
+                if totalPayments < 2 {
+                    totalPayments = 3
+                }
             }
         }
         .confirmationDialog(
@@ -226,7 +299,7 @@ struct AddInstallmentSheet: View {
 
     private var amountDisplayCard: some View {
         VStack(spacing: 6) {
-            Text("Total Price")
+            Text(paidWithPayLater ? "Original Price" : "Total Price")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(AppTheme.textSecondary)
 
@@ -238,18 +311,21 @@ struct AddInstallmentSheet: View {
                 .contentTransition(.numericText())
 
             if amountInput.isPositive {
-                let feeSuffix = parsedMonthlyFee > .zero
-                    ? " + \(CurrencyFormatter.format(parsedMonthlyFee)) fee"
-                    : ""
-
-                if previewFinalPayment != previewPerPayment {
-                    Text("\(CurrencyFormatter.format(previewPerPayment))\(feeSuffix)/mo · Last \(CurrencyFormatter.format(previewFinalPayment))")
-                        .font(.system(size: 12, weight: .semibold))
+                if paidWithPayLater {
+                    let calc = payLaterCalculation
+                    let termLabel = calc.months == 1 ? "1 month" : "\(calc.months) months"
+                    Text("\(CurrencyFormatter.format(calc.monthlyPayment))/mo × \(termLabel) · Interest \(CurrencyFormatter.format(calc.totalInterest))")
+                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(Color(hex: "#8B5CF6"))
+                        .multilineTextAlignment(.center)
+                } else if previewFinalPayment != previewPerPayment {
+                    Text("\(CurrencyFormatter.format(previewPerPayment))/mo · Last \(CurrencyFormatter.format(previewFinalPayment))")
+                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
                         .foregroundStyle(AppTheme.accent)
                         .multilineTextAlignment(.center)
                 } else {
-                    Text("\(CurrencyFormatter.format(previewPerPayment))\(feeSuffix) × \(totalPayments) payments")
-                        .font(.system(size: 12, weight: .semibold))
+                    Text("\(CurrencyFormatter.format(previewPerPayment)) × \(totalPayments) payments")
+                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
                         .foregroundStyle(AppTheme.accent)
                         .multilineTextAlignment(.center)
                 }
@@ -278,7 +354,7 @@ struct AddInstallmentSheet: View {
                         Text("Paid with TikTok PayLater")
                             .font(.system(size: 14, weight: .semibold))
                             .foregroundStyle(AppTheme.textPrimary)
-                        Text("Monthly payments transfer from a wallet to PayLater.")
+                        Text("Computes flat-rate monthly payments and splits principal & interest.")
                             .font(.system(size: 11))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
@@ -313,7 +389,7 @@ struct AddInstallmentSheet: View {
                             Text("Record the purchase on PayLater now")
                                 .font(.system(size: 13, weight: .semibold))
                                 .foregroundStyle(AppTheme.textPrimary)
-                            Text("Turn off if this purchase is already counted in your PayLater balance.")
+                            Text("Logs the original price once on PayLater (without interest). Turn off if already counted.")
                                 .font(.system(size: 11))
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
@@ -323,8 +399,78 @@ struct AddInstallmentSheet: View {
 
                 Divider()
 
+                // Term chips: 1 month, 3 months, Custom (2-12)
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("Term")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(AppTheme.textSecondary)
+
+                    HStack(spacing: 8) {
+                        termChip(title: "1 month", isSelected: !isCustomPayLaterTerm && totalPayments == 1) {
+                            isCustomPayLaterTerm = false
+                            totalPayments = 1
+                        }
+                        termChip(title: "3 months", isSelected: !isCustomPayLaterTerm && totalPayments == 3) {
+                            isCustomPayLaterTerm = false
+                            totalPayments = 3
+                        }
+                        termChip(title: isCustomPayLaterTerm ? "Custom (\(totalPayments)m)" : "Custom", isSelected: isCustomPayLaterTerm) {
+                            isCustomPayLaterTerm = true
+                            if totalPayments < 2 || totalPayments > 12 {
+                                totalPayments = 6
+                            }
+                        }
+                    }
+
+                    if isCustomPayLaterTerm {
+                        Stepper(value: $totalPayments, in: 2...12) {
+                            HStack {
+                                Text("Custom Term")
+                                    .font(.system(size: 13, weight: .medium))
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                Spacer()
+                                Text("\(totalPayments) months")
+                                    .font(.system(size: 13, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(Color(hex: "#8B5CF6"))
+                            }
+                        }
+                    }
+                }
+
+                Divider()
+
+                // Flat monthly rate (%)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Monthly Fee (optional)")
+                    HStack {
+                        Text("Flat monthly rate")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(AppTheme.textSecondary)
+                        Spacer()
+                        if parsedActualMonthlyOverride != nil {
+                            Text("Overridden by actual amount")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(Color(hex: "#8B5CF6"))
+                        }
+                    }
+
+                    HStack(spacing: 6) {
+                        TextField("6", text: $flatMonthlyRateText)
+                            .font(.system(size: 15, weight: .medium).monospacedDigit())
+                            .foregroundStyle(parsedActualMonthlyOverride != nil ? AppTheme.textTertiary : AppTheme.textPrimary)
+                            .keyboardType(.decimalPad)
+                            .disabled(parsedActualMonthlyOverride != nil)
+
+                        Text("% / month")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                }
+
+                Divider()
+
+                // Optional actual monthly amount from TikTok override
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Actual monthly amount from TikTok (optional)")
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(AppTheme.textSecondary)
 
@@ -333,15 +479,130 @@ struct AddInstallmentSheet: View {
                             .font(.system(size: 15, weight: .bold))
                             .foregroundStyle(AppTheme.textSecondary)
 
-                        TextField("0.00", text: $monthlyFeeText)
+                        TextField("Leave blank to auto-calculate", text: $actualMonthlyOverrideText)
                             .font(.system(size: 15, weight: .medium).monospacedDigit())
                             .foregroundStyle(AppTheme.textPrimary)
                             .keyboardType(.decimalPad)
+
+                        if !actualMonthlyOverrideText.isEmpty {
+                            Button {
+                                actualMonthlyOverrideText = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.system(size: 16))
+                                    .foregroundStyle(AppTheme.textTertiary)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Clear actual monthly override")
+                        }
                     }
                 }
             }
         }
         .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
+    }
+
+    private func termChip(title: String, isSelected: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.selection()
+            action()
+        } label: {
+            Text(title)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(isSelected ? .white : AppTheme.textSecondary)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .background(
+                    Capsule()
+                        .fill(isSelected ? AppTheme.darkSurface : AppTheme.subtleFill)
+                )
+        }
+        .buttonStyle(ScalePressButtonStyle(pressedScale: 0.95))
+    }
+
+    // MARK: - PayLater Live Breakdown Card
+
+    private var payLaterBreakdownCard: some View {
+        let calc = payLaterCalculation
+        let monthsLabel = calc.months == 1 ? "1 month" : "\(calc.months) months"
+        let rateLabel = calc.isOverridden ? "Effective flat monthly rate" : "Flat monthly rate"
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Image(systemName: "function")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(Color(hex: "#8B5CF6"))
+                Text("PayLater Breakdown")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(AppTheme.textPrimary)
+                Spacer()
+                if calc.isOverridden {
+                    Text("Custom monthly")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Color(hex: "#8B5CF6"))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Capsule().fill(Color(hex: "#8B5CF6").opacity(0.14)))
+                }
+            }
+
+            Divider()
+
+            breakdownRow(
+                label: "Original price",
+                value: CurrencyFormatter.format(calc.originalPrice)
+            )
+            breakdownRow(
+                label: "Monthly installment (\(monthsLabel))",
+                value: CurrencyFormatter.format(calc.monthlyPayment),
+                valueColor: Color(hex: "#8B5CF6"),
+                isEmphasized: true
+            )
+            breakdownRow(
+                label: "Total amount paid",
+                value: CurrencyFormatter.format(calc.totalPaid),
+                isEmphasized: true
+            )
+            breakdownRow(
+                label: "Total interest paid",
+                value: CurrencyFormatter.format(calc.totalInterest),
+                valueColor: calc.totalInterest > .zero ? AppTheme.danger : AppTheme.textPrimary
+            )
+            breakdownRow(
+                label: "Monthly interest amount",
+                value: CurrencyFormatter.format(calc.monthlyInterestDisplay)
+            )
+            breakdownRow(
+                label: rateLabel,
+                value: "\(PayLaterInstallmentCalculator.formatPercent(calc.flatMonthlyRatePercent))/mo"
+            )
+            breakdownRow(
+                label: "Total markup",
+                value: PayLaterInstallmentCalculator.formatPercent(calc.totalMarkupPercent)
+            )
+        }
+        .opaqueGlassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
+    }
+
+    private func breakdownRow(
+        label: String,
+        value: String,
+        valueColor: Color = AppTheme.textPrimary,
+        isEmphasized: Bool = false
+    ) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(label)
+                .font(.system(size: 13, weight: isEmphasized ? .semibold : .regular))
+                .foregroundStyle(isEmphasized ? AppTheme.textPrimary : AppTheme.textSecondary)
+
+            Spacer(minLength: 6)
+
+            Text(value)
+                .font(.system(size: 13, weight: isEmphasized ? .bold : .semibold).monospacedDigit())
+                .foregroundStyle(valueColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
     }
 
     // MARK: - Item Details
@@ -366,7 +627,7 @@ struct AddInstallmentSheet: View {
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(AppTheme.textSecondary)
 
-                TextField("e.g., Online Market, Tech Store", text: $storeName)
+                TextField("e.g., TikTok Shop, Tech Store", text: $storeName)
                     .font(.system(size: 15))
                     .foregroundStyle(AppTheme.textPrimary)
                     .submitLabel(.done)
@@ -420,42 +681,44 @@ struct AddInstallmentSheet: View {
 
     private var scheduleCard: some View {
         VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 10) {
-                Stepper(value: $totalPayments, in: 2...36) {
-                    HStack {
-                        Text("Payments")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(AppTheme.textPrimary)
-                        Spacer()
-                        Text("\(totalPayments) months")
-                            .font(.system(size: 14, weight: .bold).monospacedDigit())
-                            .foregroundStyle(AppTheme.accent)
-                    }
-                }
-
-                HStack(spacing: 8) {
-                    ForEach(paymentPresets, id: \.self) { count in
-                        let isSelected = totalPayments == count
-                        Button {
-                            Haptics.selection()
-                            totalPayments = count
-                        } label: {
-                            Text("\(count)x")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(isSelected ? .white : AppTheme.textSecondary)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 6)
-                                .background(
-                                    Capsule()
-                                        .fill(isSelected ? AppTheme.darkSurface : AppTheme.subtleFill)
-                                )
+            if !paidWithPayLater {
+                VStack(alignment: .leading, spacing: 10) {
+                    Stepper(value: $totalPayments, in: 2...36) {
+                        HStack {
+                            Text("Payments")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Spacer()
+                            Text("\(totalPayments) months")
+                                .font(.system(size: 14, weight: .bold).monospacedDigit())
+                                .foregroundStyle(AppTheme.accent)
                         }
-                        .buttonStyle(ScalePressButtonStyle(pressedScale: 0.94))
+                    }
+
+                    HStack(spacing: 8) {
+                        ForEach(paymentPresets, id: \.self) { count in
+                            let isSelected = totalPayments == count
+                            Button {
+                                Haptics.selection()
+                                totalPayments = count
+                            } label: {
+                                Text("\(count)x")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(isSelected ? .white : AppTheme.textSecondary)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6)
+                                    .background(
+                                        Capsule()
+                                            .fill(isSelected ? AppTheme.darkSurface : AppTheme.subtleFill)
+                                    )
+                            }
+                            .buttonStyle(ScalePressButtonStyle(pressedScale: 0.94))
+                        }
                     }
                 }
-            }
 
-            Divider()
+                Divider()
+            }
 
             Stepper(value: $dueDayOfMonth, in: 1...31) {
                 HStack {
@@ -548,11 +811,21 @@ struct AddInstallmentSheet: View {
         guard !isSaving, canSave else { return }
         isSaving = true
 
-        let amount = amountInput.decimalValue
+        let originalPrice = amountInput.decimalValue
         let trimmedStore = storeName.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
-        let resolvedFee = parsedMonthlyFee
         let targetPayLater = paidWithPayLater ? payLaterAccount : nil
+
+        let resolvedFlatRate: Decimal
+        let resolvedMonthlyTotal: Decimal
+        if paidWithPayLater {
+            let calc = payLaterCalculation
+            resolvedFlatRate = calc.flatMonthlyRatePercent
+            resolvedMonthlyTotal = calc.monthlyPayment
+        } else {
+            resolvedFlatRate = .zero
+            resolvedMonthlyTotal = .zero
+        }
 
         var insertedInstallment: Installment? = nil
         var insertedPurchaseTx: Transaction? = nil
@@ -561,7 +834,7 @@ struct AddInstallmentSheet: View {
             existing.itemName = trimmedItemName
             existing.storeName = trimmedStore
             existing.iconName = selectedIcon
-            existing.totalAmount = amount
+            existing.totalAmount = originalPrice
             existing.totalPayments = totalPayments
             existing.paidPayments = min(existing.safePaidPayments, totalPayments)
             existing.dueDayOfMonth = dueDayOfMonth
@@ -569,13 +842,17 @@ struct AddInstallmentSheet: View {
             existing.note = trimmedNote
             existing.paidWithPayLater = paidWithPayLater
             existing.payLaterAccountUUID = paidWithPayLater ? (existing.payLaterAccountUUID ?? targetPayLater?.uuid) : nil
-            existing.monthlyFee = resolvedFee
+            existing.flatMonthlyRate = resolvedFlatRate
+            existing.monthlyPaymentTotal = resolvedMonthlyTotal
+            if resolvedMonthlyTotal > .zero || !paidWithPayLater {
+                existing.monthlyFee = .zero
+            }
         } else {
             let installment = Installment(
                 itemName: trimmedItemName,
                 storeName: trimmedStore,
                 iconName: selectedIcon,
-                totalAmount: amount,
+                totalAmount: originalPrice,
                 totalPayments: totalPayments,
                 paidPayments: 0,
                 dueDayOfMonth: dueDayOfMonth,
@@ -584,15 +861,18 @@ struct AddInstallmentSheet: View {
                 note: trimmedNote,
                 paidWithPayLater: paidWithPayLater,
                 payLaterAccountUUID: targetPayLater?.uuid,
-                monthlyFee: resolvedFee
+                monthlyFee: .zero,
+                flatMonthlyRate: resolvedFlatRate,
+                monthlyPaymentTotal: resolvedMonthlyTotal
             )
             modelContext.insert(installment)
             insertedInstallment = installment
 
+            // Record original price ONLY (not including interest) on PayLater when enabled
             if paidWithPayLater, recordPurchaseOnPayLaterNow, let payLater = targetPayLater {
                 let purchaseTx = Transaction(
                     kind: .expense,
-                    amount: amount,
+                    amount: originalPrice,
                     categoryRawValue: ExpenseCategory.shopping.rawValue,
                     title: "",
                     note: trimmedItemName,
@@ -634,6 +914,16 @@ struct AddInstallmentSheet: View {
             saveErrorMessage = error.localizedDescription
         }
     }
+
+    private static func plainRateInputString(_ rate: Decimal) -> String {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.usesGroupingSeparator = false
+        formatter.minimumFractionDigits = 0
+        formatter.maximumFractionDigits = 4
+        return formatter.string(from: NSDecimalNumber(decimal: rate)) ?? "6"
+    }
 }
 
 // MARK: - Mark As Paid Confirmation Sheet
@@ -674,8 +964,14 @@ struct MarkInstallmentPaidSheet: View {
         installment.nextPaymentAmount
     }
 
-    private var monthlyFee: Decimal {
-        installment.paidWithPayLater ? installment.safeMonthlyFee : .zero
+    private var interestAmount: Decimal {
+        installment.hasComputedMonthlyTotal ? installment.nextPaymentInterestAmount : .zero
+    }
+
+    private var legacyMonthlyFee: Decimal {
+        (installment.paidWithPayLater && !installment.hasComputedMonthlyTotal)
+            ? installment.safeMonthlyFee
+            : .zero
     }
 
     private var totalOutflow: Decimal {
@@ -709,7 +1005,7 @@ struct MarkInstallmentPaidSheet: View {
                     Color.clear.frame(width: 44, height: 44)
                 }
 
-                VStack(spacing: 6) {
+                VStack(spacing: 8) {
                     Text(installment.itemName)
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(AppTheme.textPrimary)
@@ -723,11 +1019,36 @@ struct MarkInstallmentPaidSheet: View {
                         .foregroundStyle(installment.paidWithPayLater ? AppTheme.accent : AppTheme.danger)
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)
-                        .padding(.top, 4)
+                        .padding(.top, 2)
 
-                    if installment.paidWithPayLater {
-                        if monthlyFee > .zero {
-                            Text("Transfers \(CurrencyFormatter.format(principalAmount)) to PayLater + \(CurrencyFormatter.format(monthlyFee)) Bills fee.")
+                    if installment.paidWithPayLater && installment.hasComputedMonthlyTotal {
+                        VStack(spacing: 6) {
+                            Divider()
+
+                            HStack {
+                                Text("Principal (Transfer to PayLater)")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(AppTheme.textSecondary)
+                                Spacer()
+                                Text(CurrencyFormatter.format(principalAmount))
+                                    .font(.system(size: 12, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(AppTheme.textPrimary)
+                            }
+
+                            HStack {
+                                Text("Interest (Bills expense)")
+                                    .font(.system(size: 12, weight: .medium))
+                                    .foregroundStyle(AppTheme.textSecondary)
+                                Spacer()
+                                Text(CurrencyFormatter.format(interestAmount))
+                                    .font(.system(size: 12, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(interestAmount > .zero ? AppTheme.danger : AppTheme.textPrimary)
+                            }
+                        }
+                        .padding(.top, 4)
+                    } else if installment.paidWithPayLater {
+                        if legacyMonthlyFee > .zero {
+                            Text("Transfers \(CurrencyFormatter.format(principalAmount)) to PayLater + \(CurrencyFormatter.format(legacyMonthlyFee)) Bills fee.")
                                 .font(.system(size: 12))
                                 .foregroundStyle(AppTheme.textSecondary)
                                 .multilineTextAlignment(.center)
@@ -812,7 +1133,7 @@ struct MarkInstallmentPaidSheet: View {
             .padding(.top, 14)
             .padding(.bottom, 16)
         }
-        .presentationDetents([.height(470), .medium])
+        .presentationDetents([.height(500), .medium])
         .onAppear {
             if selectedAccountUUID == nil {
                 if let preferred = installment.defaultAccountUUID,

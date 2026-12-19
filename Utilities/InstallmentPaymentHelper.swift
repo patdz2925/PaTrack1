@@ -86,9 +86,11 @@ enum InstallmentPaymentHelper {
             duePlans.reduce(Decimal.zero) { $0 + $1.nextPaymentAmount }
         )
         let totalFeesDue = CurrencyFormatter.rounded(
-            duePlans.reduce(Decimal.zero) { $0 + $1.safeMonthlyFee }
+            duePlans.reduce(Decimal.zero) { $0 + $1.nextPaymentExtraAmount }
         )
-        let totalDueThisMonth = CurrencyFormatter.rounded(totalPrincipalDue + totalFeesDue)
+        let totalDueThisMonth = CurrencyFormatter.rounded(
+            duePlans.reduce(Decimal.zero) { $0 + $1.nextPaymentTotalWithFee }
+        )
 
         let nextDueDate = duePlans.compactMap { $0.nextDueDate(calendar: calendar) }.min()
             ?? activePlans.compactMap { $0.nextDueDate(calendar: calendar) }.min()
@@ -159,22 +161,42 @@ enum InstallmentPaymentHelper {
             transfer.account = sourceAccount
             created.append(transfer)
 
-            // Optional separate expense for the monthly fee (category Bills)
-            let feeAmount = installment.safeMonthlyFee
-            if feeAmount > .zero {
-                let feeExpense = Transaction(
-                    kind: .expense,
-                    amount: feeAmount,
-                    categoryRawValue: ExpenseCategory.bills.rawValue,
-                    title: "",
-                    note: "\(installment.itemName) fee",
-                    date: date,
-                    accountNameSnapshot: sourceAccount.name,
-                    linkedInstallmentUUID: installment.uuid
-                )
-                context.insert(feeExpense)
-                feeExpense.account = sourceAccount
-                created.append(feeExpense)
+            if installment.hasComputedMonthlyTotal {
+                // Plans with monthlyPaymentTotal > 0 ignore legacy monthlyFee and log interest as Bills expense
+                let interestAmount = installment.nextPaymentInterestAmount
+                if interestAmount > .zero {
+                    let interestExpense = Transaction(
+                        kind: .expense,
+                        amount: interestAmount,
+                        categoryRawValue: ExpenseCategory.bills.rawValue,
+                        title: "",
+                        note: "\(installment.itemName) interest",
+                        date: date,
+                        accountNameSnapshot: sourceAccount.name,
+                        linkedInstallmentUUID: installment.uuid
+                    )
+                    context.insert(interestExpense)
+                    interestExpense.account = sourceAccount
+                    created.append(interestExpense)
+                }
+            } else {
+                // Legacy behavior when monthlyPaymentTotal == 0: optional separate expense for monthly fee
+                let feeAmount = installment.safeMonthlyFee
+                if feeAmount > .zero {
+                    let feeExpense = Transaction(
+                        kind: .expense,
+                        amount: feeAmount,
+                        categoryRawValue: ExpenseCategory.bills.rawValue,
+                        title: "",
+                        note: "\(installment.itemName) fee",
+                        date: date,
+                        accountNameSnapshot: sourceAccount.name,
+                        linkedInstallmentUUID: installment.uuid
+                    )
+                    context.insert(feeExpense)
+                    feeExpense.account = sourceAccount
+                    created.append(feeExpense)
+                }
             }
         } else {
             // Existing behavior for non-PayLater installments
@@ -232,25 +254,27 @@ enum InstallmentPaymentHelper {
                 deletedUUIDs.insert(targetTransfer.uuid)
             }
 
-            let feeExpenses = linked.filter {
+            let interestNote = "\(installment.itemName) interest"
+            let feeNote = "\(installment.itemName) fee"
+            let extraExpenses = linked.filter {
                 $0.kind == .expense
                     && $0.categoryRawValue == ExpenseCategory.bills.rawValue
-                    && $0.note == "\(installment.itemName) fee"
+                    && ($0.note == interestNote || $0.note == feeNote)
             }
 
-            let targetFee: Transaction?
+            let targetExtra: Transaction?
             if let targetTransfer {
-                targetFee = feeExpenses.min { lhs, rhs in
+                targetExtra = extraExpenses.min { lhs, rhs in
                     abs(lhs.createdAt.timeIntervalSince(targetTransfer.createdAt))
                         < abs(rhs.createdAt.timeIntervalSince(targetTransfer.createdAt))
                 }
             } else {
-                targetFee = feeExpenses.first
+                targetExtra = extraExpenses.first
             }
 
-            if let targetFee {
-                context.delete(targetFee)
-                deletedUUIDs.insert(targetFee.uuid)
+            if let targetExtra {
+                context.delete(targetExtra)
+                deletedUUIDs.insert(targetExtra.uuid)
             }
         } else {
             let targetExpense = linked.first(where: { $0.kind == .expense && $0.note == expectedStepNote })

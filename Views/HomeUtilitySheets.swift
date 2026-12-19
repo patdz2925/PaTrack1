@@ -41,12 +41,7 @@ enum ReminderCalculator {
 
             if installment.isOverdue(asOf: referenceDate, calendar: calendar) {
                 let count = installment.overduePaymentCount(asOf: referenceDate, calendar: calendar)
-                let feePortion = installment.paidWithPayLater
-                    ? CurrencyFormatter.rounded(installment.safeMonthlyFee * Decimal(count))
-                    : .zero
-                let overdueTotal = CurrencyFormatter.rounded(
-                    installment.overdueAmount(asOf: referenceDate, calendar: calendar) + feePortion
-                )
+                let overdueTotal = installment.overdueTotalDue(asOf: referenceDate, calendar: calendar)
                 let subtitle = count > 1
                     ? "\(planPrefix)\(count) overdue payments · Since \(nextDue.formatted(.dateTime.month(.abbreviated).day()))"
                     : "\(planPrefix)Overdue · Due \(nextDue.formatted(.dateTime.month(.abbreviated).day()))"

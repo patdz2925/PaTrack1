@@ -19,6 +19,19 @@ enum BackupExporter {
         return formatter
     }()
 
+    private static let plainRateFormatter: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.locale = posixLocale
+        formatter.usesGroupingSeparator = false
+        formatter.groupingSeparator = ""
+        formatter.decimalSeparator = "."
+        formatter.minusSign = "-"
+        formatter.minimumFractionDigits = 2
+        formatter.maximumFractionDigits = 4
+        return formatter
+    }()
+
     private static let fileDateFormatter: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = posixLocale
@@ -279,7 +292,9 @@ enum BackupExporter {
                 createdAt: isoFormatter.string(from: installment.createdAt),
                 paidWithPayLater: installment.paidWithPayLater,
                 payLaterAccountUUID: installment.payLaterAccountUUID?.uuidString,
-                monthlyFee: plainDecimalString(installment.safeMonthlyFee)
+                monthlyFee: plainDecimalString(installment.safeMonthlyFee),
+                flatMonthlyRate: plainRateString(installment.safeFlatMonthlyRate),
+                monthlyPaymentTotal: plainDecimalString(installment.safeMonthlyPaymentTotal)
             )
         }
 
@@ -302,6 +317,14 @@ enum BackupExporter {
         lock.lock()
         defer { lock.unlock() }
         return plainDecimalFormatter.string(from: number) ?? "0.00"
+    }
+
+    static func plainRateString(_ value: Decimal) -> String {
+        let clean = PayLaterInstallmentCalculator.roundHalfUp(value, scale: 4)
+        let number = NSDecimalNumber(decimal: clean)
+        lock.lock()
+        defer { lock.unlock() }
+        return plainRateFormatter.string(from: number) ?? "0.00"
     }
 
     private static func formattedFileDate(_ date: Date) -> String {
@@ -480,6 +503,8 @@ extension BackupExporter {
         let paidWithPayLater: Bool
         let payLaterAccountUUID: String?
         let monthlyFee: String
+        let flatMonthlyRate: String
+        let monthlyPaymentTotal: String
 
         init(
             uuid: String,
@@ -500,7 +525,9 @@ extension BackupExporter {
             createdAt: String,
             paidWithPayLater: Bool,
             payLaterAccountUUID: String?,
-            monthlyFee: String
+            monthlyFee: String,
+            flatMonthlyRate: String = "0.00",
+            monthlyPaymentTotal: String = "0.00"
         ) {
             self.uuid = uuid
             self.itemName = itemName
@@ -521,6 +548,8 @@ extension BackupExporter {
             self.paidWithPayLater = paidWithPayLater
             self.payLaterAccountUUID = payLaterAccountUUID
             self.monthlyFee = monthlyFee
+            self.flatMonthlyRate = flatMonthlyRate
+            self.monthlyPaymentTotal = monthlyPaymentTotal
         }
 
         init(from decoder: Decoder) throws {
@@ -544,6 +573,8 @@ extension BackupExporter {
             self.paidWithPayLater = try container.decodeIfPresent(Bool.self, forKey: .paidWithPayLater) ?? false
             self.payLaterAccountUUID = try container.decodeIfPresent(String.self, forKey: .payLaterAccountUUID)
             self.monthlyFee = try container.decodeIfPresent(String.self, forKey: .monthlyFee) ?? "0.00"
+            self.flatMonthlyRate = try container.decodeIfPresent(String.self, forKey: .flatMonthlyRate) ?? "0.00"
+            self.monthlyPaymentTotal = try container.decodeIfPresent(String.self, forKey: .monthlyPaymentTotal) ?? "0.00"
         }
     }
 }

@@ -20,6 +20,8 @@ final class Installment {
     var paidWithPayLater: Bool = false
     var payLaterAccountUUID: UUID?
     var monthlyFee: Decimal = 0
+    var flatMonthlyRate: Decimal = 0
+    var monthlyPaymentTotal: Decimal = 0
 
     init(
         uuid: UUID = UUID(),
@@ -38,7 +40,9 @@ final class Installment {
         createdAt: Date = Date(),
         paidWithPayLater: Bool = false,
         payLaterAccountUUID: UUID? = nil,
-        monthlyFee: Decimal = 0
+        monthlyFee: Decimal = 0,
+        flatMonthlyRate: Decimal = 0,
+        monthlyPaymentTotal: Decimal = 0
     ) {
         let clampedTotalPayments = max(1, totalPayments)
         let clampedPaidPayments = min(max(0, paidPayments), clampedTotalPayments)
@@ -61,6 +65,9 @@ final class Installment {
         self.paidWithPayLater = paidWithPayLater
         self.payLaterAccountUUID = payLaterAccountUUID
         self.monthlyFee = CurrencyFormatter.nonNegative(monthlyFee)
+        let cleanRate = PayLaterInstallmentCalculator.roundHalfUp(flatMonthlyRate, scale: 4)
+        self.flatMonthlyRate = cleanRate < .zero ? .zero : cleanRate
+        self.monthlyPaymentTotal = CurrencyFormatter.nonNegative(monthlyPaymentTotal)
     }
 
     var expenseCategory: ExpenseCategory {
@@ -117,8 +124,70 @@ final class Installment {
         CurrencyFormatter.nonNegative(monthlyFee)
     }
 
+    var safeFlatMonthlyRate: Decimal {
+        let clean = PayLaterInstallmentCalculator.roundHalfUp(flatMonthlyRate, scale: 4)
+        return clean < .zero ? .zero : clean
+    }
+
+    var safeMonthlyPaymentTotal: Decimal {
+        CurrencyFormatter.nonNegative(monthlyPaymentTotal)
+    }
+
+    /// True when this plan uses the computed (or overridden) PayLater monthly installment total.
+    /// When false (`monthlyPaymentTotal == 0`), the plan behaves identically to legacy plans.
+    var hasComputedMonthlyTotal: Bool {
+        safeMonthlyPaymentTotal > .zero
+    }
+
+    var nextPaymentSplit: PayLaterPaymentSplit {
+        PayLaterInstallmentCalculator.paymentSplit(
+            price: totalAmount,
+            months: safeTotalPayments,
+            paidCount: safePaidPayments,
+            monthlyPaymentTotal: safeMonthlyPaymentTotal
+        )
+    }
+
+    /// Interest portion of the next payment when `monthlyPaymentTotal > 0`.
+    var nextPaymentInterestAmount: Decimal {
+        guard !isCompleted, hasComputedMonthlyTotal else { return .zero }
+        return nextPaymentSplit.interestAmount
+    }
+
+    /// Extra amount above principal for the next payment: interest when `monthlyPaymentTotal > 0`,
+    /// otherwise the legacy `monthlyFee` for PayLater plans.
+    var nextPaymentExtraAmount: Decimal {
+        guard !isCompleted else { return .zero }
+        if hasComputedMonthlyTotal {
+            return nextPaymentInterestAmount
+        }
+        return paidWithPayLater ? safeMonthlyFee : .zero
+    }
+
+    /// Average monthly interest across the plan for card display when completed or active.
+    var displayMonthlyInterest: Decimal {
+        guard hasComputedMonthlyTotal else { return .zero }
+        if !isCompleted {
+            return nextPaymentInterestAmount
+        }
+        let totalScheduled = CurrencyFormatter.rounded(safeMonthlyPaymentTotal * Decimal(safeTotalPayments))
+        let totalInterest = totalScheduled > totalAmount ? CurrencyFormatter.rounded(totalScheduled - totalAmount) : .zero
+        return CurrencyFormatter.rounded(totalInterest / Decimal(safeTotalPayments))
+    }
+
+    /// Full monthly amount shown on installment cards (even after completion).
+    var displayMonthlyPayment: Decimal {
+        if hasComputedMonthlyTotal {
+            return safeMonthlyPaymentTotal
+        }
+        return isCompleted ? perPaymentAmount : nextPaymentTotalWithFee
+    }
+
     var nextPaymentTotalWithFee: Decimal {
         guard !isCompleted else { return .zero }
+        if hasComputedMonthlyTotal {
+            return nextPaymentSplit.totalPayment
+        }
         let fee = paidWithPayLater ? safeMonthlyFee : .zero
         return CurrencyFormatter.rounded(nextPaymentAmount + fee)
     }
@@ -214,11 +283,32 @@ final class Installment {
         let count = overduePaymentCount(asOf: referenceDate, calendar: calendar)
         guard count > 0 else { return .zero }
 
+        if hasComputedMonthlyTotal {
+            return CurrencyFormatter.rounded(safeMonthlyPaymentTotal * Decimal(count))
+        }
+
         let unpaidCount = safeTotalPayments - safePaidPayments
         if count >= unpaidCount {
             return remainingAmount
         }
         return CurrencyFormatter.rounded(perPaymentAmount * Decimal(count))
+    }
+
+    /// Total overdue payment due including interest (when `monthlyPaymentTotal > 0`)
+    /// or legacy PayLater `monthlyFee` (when `monthlyPaymentTotal == 0`).
+    func overdueTotalDue(asOf referenceDate: Date = Date(), calendar: Calendar = .current) -> Decimal {
+        let count = overduePaymentCount(asOf: referenceDate, calendar: calendar)
+        guard count > 0 else { return .zero }
+
+        if hasComputedMonthlyTotal {
+            return CurrencyFormatter.rounded(safeMonthlyPaymentTotal * Decimal(count))
+        }
+
+        let principalOverdue = overdueAmount(asOf: referenceDate, calendar: calendar)
+        let feePortion = paidWithPayLater
+            ? CurrencyFormatter.rounded(safeMonthlyFee * Decimal(count))
+            : .zero
+        return CurrencyFormatter.rounded(principalOverdue + feePortion)
     }
 
     private static func clampedDate(year: Int, month: Int, day: Int, calendar: Calendar) -> Date {
