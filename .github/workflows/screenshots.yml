@@ -196,6 +196,17 @@ jobs:
             sleep 1
           done
 
+          # Capture all 8 PaTrack Recap story slides (0 to 7)
+          for SLIDE in 0 1 2 3 4 5 6 7; do
+            echo "Capturing screen: recap (slide $SLIDE)"
+            xcrun simctl terminate booted "$BUNDLE_ID" 2>/dev/null || true
+            xcrun simctl launch booted "$BUNDLE_ID" -screen recap -recapSlide "$SLIDE" -loadSampleData -noAnimation
+            sleep 4
+            xcrun simctl io booted screenshot "screenshots/recap-${SLIDE}.png"
+            xcrun simctl terminate booted "$BUNDLE_ID" 2>/dev/null || true
+            sleep 1
+          done
+
           ls -la screenshots
 
       - name: Upload screenshots artifact

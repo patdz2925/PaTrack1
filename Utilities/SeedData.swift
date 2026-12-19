@@ -388,6 +388,43 @@ enum SeedData {
                     accountNameSnapshot: cash.name
                 ),
                 cash
+            ),
+            // Previous month spending so Recap month-over-month comparison is populated
+            (
+                Transaction(
+                    kind: .expense,
+                    amount: CurrencyFormatter.decimal(from: "2250.00"),
+                    categoryRawValue: ExpenseCategory.food.rawValue,
+                    title: "Monthly Groceries & Meals",
+                    note: "Last month food total",
+                    date: dateInPreviousMonth(day: 10, referenceDate: referenceDate, calendar: calendar),
+                    accountNameSnapshot: gcash.name
+                ),
+                gcash
+            ),
+            (
+                Transaction(
+                    kind: .expense,
+                    amount: CurrencyFormatter.decimal(from: "1680.00"),
+                    categoryRawValue: ExpenseCategory.bills.rawValue,
+                    title: "Internet & Utilities",
+                    note: "Last month bills",
+                    date: dateInPreviousMonth(day: 18, referenceDate: referenceDate, calendar: calendar),
+                    accountNameSnapshot: gcash.name
+                ),
+                gcash
+            ),
+            (
+                Transaction(
+                    kind: .income,
+                    amount: CurrencyFormatter.decimal(from: "8000.00"),
+                    categoryRawValue: IncomeCategory.allowance.rawValue,
+                    title: "Monthly Allowance",
+                    note: "Last month allowance",
+                    date: dateInPreviousMonth(day: 2, referenceDate: referenceDate, calendar: calendar),
+                    accountNameSnapshot: gcash.name
+                ),
+                gcash
             )
         ]
 
@@ -591,5 +628,17 @@ enum SeedData {
         let startOfMonth = calendar.date(from: components) ?? referenceDate
         let target = calendar.date(byAdding: .day, value: -max(0, daysBeforeToday), to: referenceDate) ?? referenceDate
         return target < startOfMonth ? startOfMonth : target
+    }
+
+    private static func dateInPreviousMonth(
+        day: Int,
+        referenceDate: Date,
+        calendar: Calendar
+    ) -> Date {
+        let currentStart = AnalyticsCalculator.startOfMonth(for: referenceDate, calendar: calendar)
+        let prevStart = AnalyticsCalculator.monthByAdding(-1, to: currentStart, calendar: calendar)
+        let maxDay = calendar.range(of: .day, in: .month, for: prevStart)?.count ?? 28
+        let clamped = min(max(1, day), maxDay)
+        return calendar.date(byAdding: .day, value: clamped - 1, to: prevStart) ?? prevStart
     }
 }

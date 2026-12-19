@@ -2,19 +2,35 @@ import SwiftData
 import SwiftUI
 
 struct ContentView: View {
+    @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
+
     let initialScreen: LaunchScreen?
+    let initialRecapSlide: Int
 
     @State private var selectedTab: AppTab
     @State private var progressSegment: ProgressSegment
     @State private var isShowingTransactionsList: Bool = false
     @State private var selectedDebtForDetail: Debt? = nil
     @State private var isShowingLaunchAddTransaction: Bool = false
+    @State private var isShowingLaunchRecap: Bool = false
     @State private var hasAppliedLaunchRoute: Bool = false
 
-    init(initialScreen: LaunchScreen? = nil) {
+    init(initialScreen: LaunchScreen? = nil, initialRecapSlide: Int = 0) {
         self.initialScreen = initialScreen
+        self.initialRecapSlide = max(0, initialRecapSlide)
         _selectedTab = State(initialValue: Self.defaultTab(for: initialScreen))
         _progressSegment = State(initialValue: initialScreen == .installments ? .installments : .utang)
+        _isShowingLaunchRecap = State(initialValue: initialScreen == .recap)
+    }
+
+    private var launchRecapData: RecapMonthData? {
+        if let currentData = RecapCalculator.calculate(for: Date(), transactions: transactions) {
+            return currentData
+        }
+        if let latestSummary = RecapCalculator.availableMonths(from: transactions).first {
+            return RecapCalculator.calculate(for: latestSummary.monthStart, transactions: transactions)
+        }
+        return nil
     }
 
     private var shouldShowFloatingTabBar: Bool {
@@ -28,11 +44,21 @@ struct ContentView: View {
             activeTabView
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            if shouldShowFloatingTabBar {
+            if shouldShowFloatingTabBar && !isShowingLaunchRecap {
                 FloatingTabBar(selectedTab: $selectedTab)
                     .padding(.horizontal, 20)
                     .padding(.bottom, 10)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+
+            if isShowingLaunchRecap {
+                RecapStoryView(
+                    data: launchRecapData,
+                    initialSlideIndex: initialRecapSlide
+                ) {
+                    isShowingLaunchRecap = false
+                }
+                .zIndex(100)
             }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -98,7 +124,7 @@ struct ContentView: View {
         guard let screen else { return .home }
 
         switch screen {
-        case .home, .addTransaction, .transactions:
+        case .home, .addTransaction, .transactions, .recap:
             return .home
         case .accounts:
             return .accounts

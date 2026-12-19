@@ -14,6 +14,7 @@ struct MoreView: View {
     @AppStorage(NotificationPreferences.enabledKey) private var notificationsEnabled: Bool = false
     @AppStorage(NotificationPreferences.dueReminderMinutesKey) private var dueReminderMinutes: Int = NotificationPreferences.defaultDueReminderMinutes
 
+    @State private var isShowingRecapPicker: Bool = false
     @State private var isShowingNotificationsSettings: Bool = false
     @State private var sharePayload: ShareSheetPayload? = nil
     @State private var isShowingFileImporter: Bool = false
@@ -46,6 +47,8 @@ struct MoreView: View {
                     .foregroundStyle(AppTheme.textPrimary)
                     .padding(.top, 8)
 
+                recapsSection
+
                 notificationsSection
 
                 backupSection
@@ -59,6 +62,9 @@ struct MoreView: View {
             .padding(.bottom, AppTheme.floatingTabBarClearance)
         }
         .background(GlassBackground())
+        .sheet(isPresented: $isShowingRecapPicker) {
+            RecapPickerView()
+        }
         .sheet(isPresented: $isShowingNotificationsSettings) {
             NotificationSettingsView()
         }
@@ -127,6 +133,70 @@ struct MoreView: View {
             }
         } message: {
             Text(backupErrorMessage ?? "An unexpected error occurred.")
+        }
+    }
+
+    // MARK: - Recaps Section
+
+    private var availableRecapCount: Int {
+        RecapCalculator.availableMonths(from: transactions).count
+    }
+
+    private var recapsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Stories")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundStyle(AppTheme.textSecondary)
+
+            Button {
+                Haptics.impactLight()
+                isShowingRecapPicker = true
+            } label: {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [Color(hex: "#0E0E0E"), Color(hex: "#1E3A8A")],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                            .frame(width: 44, height: 44)
+
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundStyle(Color(hex: "#4C9BFF"))
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Recaps")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+
+                        Text(
+                            availableRecapCount == 0
+                                ? "Monthly money stories appear once you log entries"
+                                : (availableRecapCount == 1
+                                    ? "1 monthly story ready to play"
+                                    : "\(availableRecapCount) monthly stories ready to play")
+                        )
+                        .font(.system(size: 13, weight: .regular))
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    }
+
+                    Spacer(minLength: 6)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+            }
+            .buttonStyle(ScalePressButtonStyle(pressedScale: 0.98))
+            .glassCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
+            .accessibilityLabel("Monthly Recaps")
         }
     }
 

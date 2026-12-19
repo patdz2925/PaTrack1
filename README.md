@@ -24,7 +24,8 @@ Credit-line behavior:
 The app supports three optional launch arguments for automated screenshot capture and local testing. They are ignored during normal app launches from the Home Screen:
 
 - `-screen <name>` — Opens the app directly on the specified screen.
-- `-loadSampleData` — Populates sample accounts (`Cash`, `GCash`, `Maya Savings`, `TikTok PayLater`), transactions, Utang, and installments (including three 6% PayLater calculator sample plans: `₱329.00` × 3 mo = `₱129.41/mo`, `₱385.20` × 3 mo = `₱151.51/mo`, and `₱329.00` × 1 mo = `₱348.74/mo`) on launch **only if the SwiftData store is empty**. (Normal launches seed the four starter accounts with `₱0.00` balance instead.)
+- `-recapSlide <n>` — When paired with `-screen recap`, opens directly on recap slide `n` (`0` through `7`, default `0`).
+- `-loadSampleData` — Populates sample accounts (`Cash`, `GCash`, `Maya Savings`, `TikTok PayLater`), transactions (across both the current and previous month so Recap comparisons populate), Utang, and installments (including three 6% PayLater calculator sample plans: `₱329.00` × 3 mo = `₱129.41/mo`, `₱385.20` × 3 mo = `₱151.51/mo`, and `₱329.00` × 1 mo = `₱348.74/mo`) on launch **only if the SwiftData store is empty**. (Normal launches seed the four starter accounts with `₱0.00` balance instead.)
 - `-noAnimation` — Skips wallet hero open and swipe animations so automated screenshots capture the final settled state immediately.
 
 ### Supported Screen Names
@@ -37,7 +38,17 @@ The app supports three optional launch arguments for automated screenshot captur
 - `progress` *(also accepts `analytics`)* — Progress screen showing the monthly Analytics section (month selector, big Spent/Income total & toggle, interactive Swift Charts cumulative area chart with drag tooltip and compact `₱` y-axis, Spent/Income/Overdue stat cards, and Top 5 expense categories) above Utang & Installments
 - `utang` — Progress screen scrolled to the Utang tab (tappable **Total I owe** card showing Utang + PayLater owed with breakdown sheet and upcoming due payments, **Owed to me** card, All / I owe / Owed to me filter, progress bars, detail screen, and repayment logging linked to transactions)
 - `installments` — Progress screen scrolled to the Installments tab (progress bars, overdue highlights, Mark as paid confirm sheet, and Undo last payment)
-- `more` — More screen with offline Backup & Restore (`Export CSV`, `Export JSON`, `Import JSON backup` merge by ID, and last export timestamp)
+- `more` — More screen with Recaps month picker, Local Due-Date Notifications settings, and offline Backup & Restore (`Export CSV`, `Export JSON`, `Import JSON backup` merge by ID, and last export timestamp)
+- `recap` *(pairs with `-recapSlide 0`..`7`)* — Full-screen interactive **PaTrack Recap** story slides (`recap-0.png` through `recap-7.png` in `screenshots.yml`)
+
+## PaTrack Recap (Monthly Story & Share Card)
+
+An interactive, story-style monthly money summary built in pure SwiftUI (`Utilities/RecapCalculator.swift`, `Utilities/RecapCopy.swift`, `Components/RecapMotionPrimitives.swift`, `Components/RecapShareCard.swift`, `Views/RecapStoryView.swift`, `Views/RecapPickerView.swift`):
+
+- **8 slides** (skipping any slide with no data): Intro (`Your <Month> in pesos`), Total Spent + month-over-month change, Top Category + sweeping donut + money personality title, Biggest Purchase, Busiest Day + calendar heat grid + weekday vs weekend split, Money In vs Money Out, Logging Streak, and the Final Share slide.
+- **Motion & story controls**: Animated iOS 18 `MeshGradient` backgrounds per slide, `Decimal` odometer count-ups with overshoot bounce, staggered word-by-word captions + heavy slam words, `Canvas` + `TimelineView` particle bursts (capped at 64 particles, stopping after 2s), `PhaseAnimator` hero badges, circle-wipe transitions, segmented auto-advance progress bars (5.5s per slide), press-and-hold pause, left/right tap navigation, haptics, and full support for `accessibilityReduceMotion` and `-noAnimation`.
+- **1080×1920 Share Card**: Rendered statically with `ImageRenderer` (solid fills and simple gradients only) and shared via the iOS Share Sheet (using built-in **Save Image** — no photo library permissions or `Info.plist` keys). Includes a live preview and **"Hide exact amounts"** toggle (default **ON**).
+- **Entry points**: A dismissible `"Your <Month> recap is ready"` banner on **Home** during the last 3 days of the month and first 7 days of the next month (per-month dismissal stored in `AppStorage`), plus **More -> Recaps** to replay any month with data.
 
 ## Local Due-Date Notifications (Offline)
 

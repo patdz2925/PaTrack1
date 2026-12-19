@@ -27,7 +27,10 @@ struct PaTrackApp: App {
 
     var body: some Scene {
         WindowGroup {
-            ContentView(initialScreen: launchConfiguration.initialScreen)
+            ContentView(
+                initialScreen: launchConfiguration.initialScreen,
+                initialRecapSlide: launchConfiguration.recapSlideIndex
+            )
                 .preferredColorScheme(.light)
                 .environment(\.paTrackAnimationsDisabled, launchConfiguration.disableAnimations)
                 .task {

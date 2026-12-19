@@ -10,6 +10,7 @@ struct HomeView: View {
     @Query(sort: \Debt.createdAt, order: .reverse) private var debts: [Debt]
 
     @AppStorage("PaTrack.isBalanceHidden") private var isBalanceHidden: Bool = false
+    @AppStorage("PaTrack.dismissedRecapMonthKeys") private var dismissedRecapMonthKeys: String = ""
 
     var onSeeAllTransactions: () -> Void = {}
 
@@ -19,6 +20,8 @@ struct HomeView: View {
     @State private var isShowingProfileSheet: Bool = false
     @State private var isShowingRemindersSheet: Bool = false
     @State private var isShowingHelpSheet: Bool = false
+    @State private var activeRecapData: RecapMonthData? = nil
+    @State private var isShowingRecapStory: Bool = false
     @State private var editingExpenseOrIncome: Transaction? = nil
     @State private var editingTransfer: Transaction? = nil
     @State private var pendingDeleteTransaction: Transaction? = nil
@@ -101,6 +104,18 @@ struct HomeView: View {
         )
     }
 
+    private var readyRecapSummary: RecapMonthSummary? {
+        guard let summary = RecapCalculator.readyBannerSummary(from: transactions) else {
+            return nil
+        }
+        let dismissed = Set(
+            dismissedRecapMonthKeys
+                .split(separator: ",")
+                .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+        )
+        return dismissed.contains(summary.monthKey) ? nil : summary
+    }
+
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
@@ -114,6 +129,10 @@ struct HomeView: View {
                 )
 
                 VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
+                    if let recapSummary = readyRecapSummary {
+                        recapReadyBanner(recapSummary)
+                    }
+
                     if !activeCreditLineAccounts.isEmpty {
                         payLaterOwedCard
                     }
@@ -161,6 +180,9 @@ struct HomeView: View {
         }
         .sheet(isPresented: $isShowingHelpSheet) {
             HelpGuideSheet()
+        }
+        .fullScreenCover(isPresented: $isShowingRecapStory) {
+            RecapStoryView(data: activeRecapData)
         }
         .confirmationDialog(
             TransactionDeletionHelper.confirmationTitle(for: pendingDeleteLinkInfo),
@@ -230,6 +252,87 @@ struct HomeView: View {
             ) {
                 isShowingRemindersSheet = true
             }
+        }
+    }
+
+    // MARK: - Monthly Recap Ready Banner
+
+    private func recapReadyBanner(_ summary: RecapMonthSummary) -> some View {
+        HStack(spacing: 12) {
+            Button {
+                Haptics.impactLight()
+                activeRecapData = RecapCalculator.calculate(
+                    for: summary.monthStart,
+                    transactions: transactions
+                )
+                isShowingRecapStory = true
+            } label: {
+                HStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(Color(hex: "#4C9BFF").opacity(0.22))
+                            .frame(width: 40, height: 40)
+
+                        Image(systemName: "sparkles")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundStyle(Color(hex: "#4C9BFF"))
+                    }
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Your \(summary.monthName) recap is ready")
+                            .font(.system(size: 14, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
+
+                        Text("\(summary.personalityTitle) · Tap to play your story")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Color.white.opacity(0.76))
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 4)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open your \(summary.monthName) recap")
+
+            Button {
+                Haptics.selection()
+                dismissRecapBanner(for: summary.monthKey)
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Color.white.opacity(0.72))
+                    .frame(width: 28, height: 28)
+                    .background(Circle().fill(Color.white.opacity(0.14)))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss \(summary.monthName) recap banner")
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color(hex: "#0E0E0E"), Color(hex: "#18294A")],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                )
+                .shadow(color: Color.black.opacity(0.16), radius: 12, x: 0, y: 6)
+        )
+    }
+
+    private func dismissRecapBanner(for monthKey: String) {
+        var existing = dismissedRecapMonthKeys
+            .split(separator: ",")
+            .map { String($0).trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        if !existing.contains(monthKey) {
+            existing.append(monthKey)
+            dismissedRecapMonthKeys = existing.joined(separator: ",")
         }
     }
 
