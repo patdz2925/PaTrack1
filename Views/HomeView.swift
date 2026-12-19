@@ -9,6 +9,18 @@ struct HomeView: View {
 
     @AppStorage("PaTrack.isBalanceHidden") private var isBalanceHidden: Bool = false
 
+    var onSeeAllTransactions: () -> Void = {}
+
+    @State private var activeAddKind: AddTransactionKindWrapper? = nil
+    @State private var isShowingTransferSheet: Bool = false
+    @State private var editingExpenseOrIncome: Transaction? = nil
+    @State private var editingTransfer: Transaction? = nil
+
+    private struct AddTransactionKindWrapper: Identifiable {
+        let kind: TransactionKind
+        var id: String { kind.rawValue }
+    }
+
     private var activeAccounts: [Account] {
         accounts.filter { !$0.isArchived }
     }
@@ -47,6 +59,18 @@ struct HomeView: View {
             .padding(.bottom, AppTheme.floatingTabBarClearance)
         }
         .background(AppTheme.background.ignoresSafeArea())
+        .sheet(item: $activeAddKind) { wrapper in
+            AddTransactionSheet(initialKind: wrapper.kind)
+        }
+        .sheet(isPresented: $isShowingTransferSheet) {
+            TransferSheet()
+        }
+        .sheet(item: $editingExpenseOrIncome) { transaction in
+            AddTransactionSheet(editingTransaction: transaction)
+        }
+        .sheet(item: $editingTransfer) { transaction in
+            TransferSheet(editingTransaction: transaction)
+        }
     }
 
     // MARK: - Top Row
@@ -114,7 +138,7 @@ struct HomeView: View {
                 systemName: "arrow.up.circle.fill",
                 iconColor: AppTheme.textPrimary
             ) {
-                // Wired in Phase 3
+                activeAddKind = AddTransactionKindWrapper(kind: .expense)
             }
 
             quickActionTile(
@@ -122,7 +146,7 @@ struct HomeView: View {
                 systemName: "arrow.down.circle.fill",
                 iconColor: AppTheme.textPrimary
             ) {
-                // Wired in Phase 3
+                activeAddKind = AddTransactionKindWrapper(kind: .income)
             }
 
             quickActionTile(
@@ -130,7 +154,7 @@ struct HomeView: View {
                 systemName: "arrow.left.arrow.right",
                 iconColor: AppTheme.textPrimary
             ) {
-                // Wired in Phase 3
+                isShowingTransferSheet = true
             }
         }
     }
@@ -176,11 +200,15 @@ struct HomeView: View {
 
                 Spacer()
 
-                if !transactions.isEmpty {
-                    Text("\(transactions.count) total")
-                        .font(.system(size: 13, weight: .medium))
-                        .foregroundStyle(AppTheme.textSecondary)
+                Button {
+                    Haptics.impactLight()
+                    onSeeAllTransactions()
+                } label: {
+                    Text("See all")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(AppTheme.accent)
                 }
+                .buttonStyle(.plain)
             }
 
             if recentTransactions.isEmpty {
@@ -188,10 +216,20 @@ struct HomeView: View {
             } else {
                 LazyVStack(spacing: 12) {
                     ForEach(recentTransactions) { transaction in
-                        TransactionRowView(
-                            transaction: transaction,
-                            accounts: accounts
-                        )
+                        Button {
+                            Haptics.impactLight()
+                            if transaction.kind == .transfer {
+                                editingTransfer = transaction
+                            } else {
+                                editingExpenseOrIncome = transaction
+                            }
+                        } label: {
+                            TransactionRowView(
+                                transaction: transaction,
+                                accounts: accounts
+                            )
+                        }
+                        .buttonStyle(ScalePressButtonStyle(pressedScale: 0.98))
                     }
                 }
             }
@@ -215,7 +253,7 @@ struct HomeView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(AppTheme.textPrimary)
 
-                Text("Your recent expenses, income, and transfers will show up here.")
+                Text("Tap Add Expense, Add Income, or Transfer above to log your first entry.")
                     .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(AppTheme.textSecondary)
                     .multilineTextAlignment(.center)

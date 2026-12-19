@@ -173,9 +173,11 @@ jobs:
           xcrun simctl install booted "$APP_PATH"
 
           # Screens implemented so far (add remaining screens as later phases are built:
-          # add-transaction, transactions, analytics, utang, installments)
+          # analytics, utang, installments)
           SCREENS=(
             "home"
+            "add-transaction"
+            "transactions"
             "accounts"
             "progress"
             "more"

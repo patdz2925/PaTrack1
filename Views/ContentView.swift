@@ -3,7 +3,11 @@ import SwiftUI
 
 struct ContentView: View {
     let initialScreen: LaunchScreen?
+
     @State private var selectedTab: AppTab
+    @State private var isShowingTransactionsList: Bool = false
+    @State private var isShowingLaunchAddTransaction: Bool = false
+    @State private var hasAppliedLaunchRoute: Bool = false
 
     init(initialScreen: LaunchScreen? = nil) {
         self.initialScreen = initialScreen
@@ -18,20 +22,48 @@ struct ContentView: View {
             activeTabView
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            FloatingTabBar(selectedTab: $selectedTab)
-                .padding(.horizontal, 20)
-                .padding(.bottom, 10)
+            if !isShowingTransactionsList {
+                FloatingTabBar(selectedTab: $selectedTab)
+                    .padding(.horizontal, 20)
+                    .padding(.bottom, 10)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
         .ignoresSafeArea(.keyboard, edges: .bottom)
+        .sheet(isPresented: $isShowingLaunchAddTransaction) {
+            AddTransactionSheet(initialKind: .expense)
+        }
+        .onAppear {
+            guard !hasAppliedLaunchRoute else { return }
+            hasAppliedLaunchRoute = true
+            switch initialScreen {
+            case .addTransaction:
+                isShowingLaunchAddTransaction = true
+            case .transactions:
+                isShowingTransactionsList = true
+            default:
+                break
+            }
+        }
     }
 
     @ViewBuilder
     private var activeTabView: some View {
         switch selectedTab {
         case .home:
-            HomeView()
+            NavigationStack {
+                HomeView {
+                    isShowingTransactionsList = true
+                }
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(isPresented: $isShowingTransactionsList) {
+                    TransactionsListView(showsBackButton: true) {
+                        isShowingTransactionsList = false
+                    }
+                }
+            }
         case .accounts:
-            AccountsPlaceholderView()
+            AccountsView()
         case .progress:
             ProgressPlaceholderView()
         case .more:
@@ -60,7 +92,12 @@ struct ContentView: View {
         .modelContainer(PersistenceController.makeInMemoryContainer(seeded: true))
 }
 
-#Preview("Progress") {
-    ContentView(initialScreen: .progress)
+#Preview("Transactions") {
+    ContentView(initialScreen: .transactions)
+        .modelContainer(PersistenceController.makeInMemoryContainer(seeded: true))
+}
+
+#Preview("Accounts") {
+    ContentView(initialScreen: .accounts)
         .modelContainer(PersistenceController.makeInMemoryContainer(seeded: true))
 }

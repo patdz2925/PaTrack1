@@ -1,85 +1,6 @@
 import SwiftData
 import SwiftUI
 
-struct AccountsPlaceholderView: View {
-    @Query(sort: \Account.sortOrder) private var accounts: [Account]
-    @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
-
-    private var activeAccounts: [Account] {
-        accounts.filter { !$0.isArchived }
-    }
-
-    var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
-                Text("Accounts")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundStyle(AppTheme.textPrimary)
-                    .padding(.top, 8)
-
-                if activeAccounts.isEmpty {
-                    PlaceholderInfoCard(
-                        iconName: "wallet.pass.fill",
-                        iconColor: AppTheme.accent,
-                        title: "No accounts yet",
-                        subtitle: "Accounts and transfers will be manageable here in Phase 3."
-                    )
-                } else {
-                    VStack(spacing: 12) {
-                        ForEach(activeAccounts) { account in
-                            let balance = BalanceCalculator.balance(
-                                for: account,
-                                transactions: transactions
-                            )
-                            let accent = Color(hex: account.colorHex)
-
-                            HStack(spacing: 12) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                        .fill(accent.opacity(0.14))
-                                        .frame(width: 44, height: 44)
-
-                                    Image(systemName: account.iconName)
-                                        .font(.system(size: 18, weight: .semibold))
-                                        .foregroundStyle(accent)
-                                }
-
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(account.name)
-                                        .font(.system(size: 16, weight: .semibold))
-                                        .foregroundStyle(AppTheme.textPrimary)
-
-                                    Text(account.isDefault ? "Default account" : "Wallet account")
-                                        .font(.system(size: 12, weight: .regular))
-                                        .foregroundStyle(AppTheme.textSecondary)
-                                }
-
-                                Spacer()
-
-                                Text(CurrencyFormatter.format(balance))
-                                    .font(.system(size: 16, weight: .bold).monospacedDigit())
-                                    .foregroundStyle(AppTheme.textPrimary)
-                            }
-                            .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 16)
-                        }
-                    }
-                }
-
-                PlaceholderInfoCard(
-                    iconName: "plus.circle.fill",
-                    iconColor: AppTheme.accent,
-                    title: "Account Controls Coming Next",
-                    subtitle: "Add custom accounts, edit transactions, and log transfers in Phase 3."
-                )
-            }
-            .padding(.horizontal, AppTheme.screenHorizontalPadding)
-            .padding(.top, 12)
-            .padding(.bottom, AppTheme.floatingTabBarClearance)
-        }
-        .background(AppTheme.background.ignoresSafeArea())
-    }
-}
-
 struct ProgressPlaceholderView: View {
     @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
     @Query(sort: \Installment.createdAt, order: .reverse) private var installments: [Installment]
@@ -229,11 +150,6 @@ private struct PlaceholderInfoCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 20)
     }
-}
-
-#Preview("Accounts Tab") {
-    AccountsPlaceholderView()
-        .modelContainer(PersistenceController.makeInMemoryContainer(seeded: true))
 }
 
 #Preview("Progress Tab") {

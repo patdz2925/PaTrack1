@@ -13,13 +13,13 @@ The app supports two optional launch arguments for automated screenshot capture 
 
 #### Implemented so far (captured by `screenshots.yml`)
 - `home` — Home screen with hero balance card, quick actions, recent transactions, and floating tab bar
-- `accounts` — Accounts tab placeholder (with live account balances)
+- `add-transaction` — Add/Edit Transaction sheet with custom `Decimal` number pad, category chips, account picker, date, and note
+- `transactions` — Full Transactions list grouped by day with search, kind/account filters, tap to edit, and swipe to delete
+- `accounts` — Accounts screen with live balances, add/rename/archive/delete management, and Cash/GCash protection
 - `progress` — Progress tab placeholder (with live Spent, Income, and Overdue summary cards)
 - `more` — More tab placeholder (export & quick-add previews)
 
 #### Planned for upcoming phases (accepted by `-screen`, added to `screenshots.yml` as built)
-- `add-transaction`
-- `transactions`
 - `analytics`
 - `utang`
 - `installments`
