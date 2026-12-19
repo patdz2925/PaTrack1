@@ -15,6 +15,8 @@ struct AddDebtSheet: View {
     @State private var dueDate: Date
     @State private var note: String
     @State private var isShowingDeleteConfirm: Bool = false
+    @State private var isSaving: Bool = false
+    @State private var saveErrorMessage: String? = nil
 
     init(editingDebt: Debt? = nil, onDeleted: (() -> Void)? = nil) {
         self.editingDebt = editingDebt
@@ -84,6 +86,17 @@ struct AddDebtSheet: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("This removes the utang record and its repayment log. Existing transactions remain in your transaction history.")
+        }
+        .alert(
+            "Could Not Save",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred.")
         }
     }
 
@@ -242,18 +255,18 @@ struct AddDebtSheet: View {
             Button {
                 saveDebt()
             } label: {
-                Text(editingDebt == nil ? "Save Utang" : "Save Changes")
+                Text(isSaving ? "Saving…" : (editingDebt == nil ? "Save Utang" : "Save Changes"))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .background(
                         Capsule()
-                            .fill(canSave ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
+                            .fill((canSave && !isSaving) ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
                     )
             }
             .buttonStyle(ScalePressButtonStyle())
-            .disabled(!canSave)
+            .disabled(!canSave || isSaving)
             .padding(.horizontal, AppTheme.screenHorizontalPadding)
             .padding(.top, 10)
             .padding(.bottom, 12)
@@ -264,12 +277,14 @@ struct AddDebtSheet: View {
     // MARK: - Persistence
 
     private func saveDebt() {
-        guard canSave else { return }
+        guard !isSaving, canSave else { return }
+        isSaving = true
 
         let amount = amountInput.decimalValue
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
         let resolvedDueDate: Date? = hasDueDate ? dueDate : nil
 
+        var insertedDebt: Debt? = nil
         if let existing = editingDebt {
             existing.direction = direction
             existing.personName = trimmedPersonName
@@ -285,29 +300,35 @@ struct AddDebtSheet: View {
                 dueDate: resolvedDueDate
             )
             modelContext.insert(newDebt)
+            insertedDebt = newDebt
         }
 
         do {
             try modelContext.save()
+            Haptics.impactLight()
+            dismiss()
         } catch {
-            assertionFailure("Failed to save debt: \(error)")
+            if let insertedDebt {
+                modelContext.delete(insertedDebt)
+            }
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
         }
-
-        Haptics.impactLight()
-        dismiss()
     }
 
     private func deleteDebt() {
-        guard let existing = editingDebt else { return }
+        guard !isSaving, let existing = editingDebt else { return }
+        isSaving = true
         modelContext.delete(existing)
         do {
             try modelContext.save()
+            Haptics.impactLight()
+            dismiss()
+            onDeleted?()
         } catch {
-            assertionFailure("Failed to delete debt: \(error)")
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
         }
-        Haptics.impactLight()
-        dismiss()
-        onDeleted?()
     }
 }
 

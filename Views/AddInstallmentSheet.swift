@@ -17,6 +17,8 @@ struct AddInstallmentSheet: View {
     @State private var selectedIcon: String
     @State private var note: String
     @State private var isShowingDeleteConfirm: Bool = false
+    @State private var isSaving: Bool = false
+    @State private var saveErrorMessage: String? = nil
 
     private let paymentPresets = [3, 4, 6, 12, 24]
     private let iconOptions = [
@@ -140,6 +142,17 @@ struct AddInstallmentSheet: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text("Remove \"\(trimmedItemName.isEmpty ? "this installment" : trimmedItemName)\"? Past expense transactions you already logged will stay in your transaction list.")
+        }
+        .alert(
+            "Could Not Save",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred.")
         }
     }
 
@@ -374,18 +387,18 @@ struct AddInstallmentSheet: View {
             Button {
                 saveInstallment()
             } label: {
-                Text(editingInstallment == nil ? "Save Installment" : "Save Changes")
+                Text(isSaving ? "Saving…" : (editingInstallment == nil ? "Save Installment" : "Save Changes"))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .background(
                         Capsule()
-                            .fill(canSave ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
+                            .fill((canSave && !isSaving) ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
                     )
             }
             .buttonStyle(ScalePressButtonStyle())
-            .disabled(!canSave)
+            .disabled(!canSave || isSaving)
             .padding(.horizontal, AppTheme.screenHorizontalPadding)
             .padding(.top, 10)
             .padding(.bottom, 12)
@@ -396,12 +409,14 @@ struct AddInstallmentSheet: View {
     // MARK: - Persistence
 
     private func saveInstallment() {
-        guard canSave else { return }
+        guard !isSaving, canSave else { return }
+        isSaving = true
 
         let amount = amountInput.decimalValue
         let trimmedStore = storeName.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        var insertedInstallment: Installment? = nil
         if let existing = editingInstallment {
             existing.itemName = trimmedItemName
             existing.storeName = trimmedStore
@@ -426,28 +441,34 @@ struct AddInstallmentSheet: View {
                 note: trimmedNote
             )
             modelContext.insert(installment)
+            insertedInstallment = installment
         }
 
         do {
             try modelContext.save()
+            Haptics.impactLight()
+            dismiss()
         } catch {
-            assertionFailure("Failed to save installment: \(error)")
+            if let insertedInstallment {
+                modelContext.delete(insertedInstallment)
+            }
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
         }
-
-        Haptics.impactLight()
-        dismiss()
     }
 
     private func deleteInstallment() {
-        guard let existing = editingInstallment else { return }
+        guard !isSaving, let existing = editingInstallment else { return }
+        isSaving = true
         modelContext.delete(existing)
         do {
             try modelContext.save()
+            Haptics.impactLight()
+            dismiss()
         } catch {
-            assertionFailure("Failed to delete installment: \(error)")
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
         }
-        Haptics.impactLight()
-        dismiss()
     }
 }
 
@@ -462,6 +483,8 @@ struct MarkInstallmentPaidSheet: View {
     let installment: Installment
 
     @State private var selectedAccountUUID: UUID? = nil
+    @State private var isSaving: Bool = false
+    @State private var saveErrorMessage: String? = nil
 
     private var activeAccounts: [Account] {
         accounts.filter { !$0.isArchived }
@@ -574,18 +597,18 @@ struct MarkInstallmentPaidSheet: View {
                 Button {
                     confirmPayment()
                 } label: {
-                    Text("Confirm Payment")
+                    Text(isSaving ? "Saving…" : "Confirm Payment")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
                         .background(
                             Capsule()
-                                .fill(canConfirm ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
+                                .fill((canConfirm && !isSaving) ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
                         )
                 }
                 .buttonStyle(ScalePressButtonStyle())
-                .disabled(!canConfirm)
+                .disabled(!canConfirm || isSaving)
             }
             .padding(.horizontal, AppTheme.screenHorizontalPadding)
             .padding(.top, 14)
@@ -602,10 +625,26 @@ struct MarkInstallmentPaidSheet: View {
                 }
             }
         }
+        .alert(
+            "Could Not Save",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred while marking the installment paid.")
+        }
     }
 
     private func confirmPayment() {
-        guard canConfirm, let account = selectedAccount else { return }
+        guard !isSaving, canConfirm, let account = selectedAccount else { return }
+        isSaving = true
+
+        let previousPaid = installment.paidPayments
+        let previousLastPaid = installment.lastPaidDate
+        let previousDefaultAccount = installment.defaultAccountUUID
 
         let paidStep = nextPaymentNumber
         let amount = paymentAmount
@@ -632,12 +671,16 @@ struct MarkInstallmentPaidSheet: View {
 
         do {
             try modelContext.save()
+            Haptics.notifySuccess()
+            dismiss()
         } catch {
-            assertionFailure("Failed to mark installment as paid: \(error)")
+            modelContext.delete(expense)
+            installment.paidPayments = previousPaid
+            installment.lastPaidDate = previousLastPaid
+            installment.defaultAccountUUID = previousDefaultAccount
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
         }
-
-        Haptics.notifySuccess()
-        dismiss()
     }
 }
 

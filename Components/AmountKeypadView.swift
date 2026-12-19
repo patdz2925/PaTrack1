@@ -2,14 +2,15 @@ import Foundation
 import SwiftUI
 
 struct AmountInputState: Equatable {
-    private static let maxIntegerDigits = 9
+    private static let maxIntegerDigits = 7
     private static let maxFractionDigits = 2
+    private static let maxAllowedAmount = CurrencyFormatter.decimal(from: "9999999.99")
     private static let posixLocale = Locale(identifier: "en_US_POSIX")
 
     private(set) var rawText: String
 
     init(initialAmount: Decimal = .zero) {
-        let clean = CurrencyFormatter.nonNegative(initialAmount)
+        let clean = min(CurrencyFormatter.nonNegative(initialAmount), Self.maxAllowedAmount)
         if clean == .zero {
             self.rawText = ""
         } else {
@@ -25,7 +26,7 @@ struct AmountInputState: Equatable {
               !parsed.isNaN else {
             return .zero
         }
-        return CurrencyFormatter.nonNegative(parsed)
+        return min(CurrencyFormatter.nonNegative(parsed), Self.maxAllowedAmount)
     }
 
     var isPositive: Bool {

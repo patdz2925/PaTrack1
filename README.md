@@ -28,20 +28,27 @@ The app supports two optional launch arguments for automated screenshot capture 
 ### Supported Screen Names
 
 #### Implemented so far (captured by `screenshots.yml`)
-- `home` — Home screen with hero balance card (excluding credit lines), PayLater owed strip, quick actions, recent transactions, and floating tab bar
-- `add-transaction` — Add/Edit Transaction sheet with custom `Decimal` number pad, category chips (including `Interest` income), account picker, credit-limit warning, date, and note
+- `home` — Home screen with hero balance card (excluding credit lines), PayLater owed strip, quick actions, recent transactions, floating tab bar, and interactive Profile, Reminders, and Help sheets
+- `add-transaction` — Add/Edit Transaction sheet with custom `Decimal` number pad (capped at `₱9,999,999.99`), category chips (including `Interest` income), account picker, credit-limit warning, date, and note
 - `transactions` — Full Transactions list grouped by day with search, kind/account filters, tap to edit, and swipe to delete
-- `accounts` — Accounts screen with Wallets & Savings, Credit Lines (Owed/Available/usage bar, Edit credit line, Pay bill), add/rename/archive/delete management, and starter-account protection
+- `accounts` — Accounts screen with Wallets & Savings, Credit Lines (Owed/Available/usage bar, Edit credit line, Pay bill), collapsible Archived section, add/rename/archive/delete management, and starter-account protection
 - `progress` *(also accepts `analytics`)* — Progress screen showing the monthly Analytics section (month selector, big Spent/Income total & toggle, interactive Swift Charts cumulative area chart with drag tooltip and compact `₱` y-axis, Spent/Income/Overdue stat cards, and Top 5 expense categories) above Utang & Installments
 - `utang` — Progress screen scrolled to the Utang tab (I owe / Owed to me totals, All / I owe / Owed to me filter, progress bars, detail screen, and repayment logging linked to transactions)
 - `installments` — Progress screen scrolled to the Installments tab (progress bars, overdue highlights, Mark as paid confirm sheet, and Undo last payment)
-- `more` — More screen with offline Backup & Export (`Export CSV` for transactions & accounts, `Export JSON` full backup via iOS Share Sheet, and last export timestamp)
+- `more` — More screen with offline Backup & Restore (`Export CSV`, `Export JSON`, `Import JSON backup` merge by ID, and last export timestamp)
 
-## Backup & Export (Offline)
+## Backup, Export & Restore (Offline)
 
 From the **More** tab:
 - **Export CSV** creates two RFC 4180-escaped UTF-8 files in the temporary directory (`PaTrack-transactions-YYYY-MM-DD.csv` and `PaTrack-accounts-YYYY-MM-DD.csv`, including `is_credit_line`, `credit_limit`, and `due_day`) with plain `Decimal` amounts (no peso symbol) and ISO 8601 dates, then opens the iOS Share Sheet.
 - **Export JSON** creates `PaTrack-backup-YYYY-MM-DD.json` containing a schema `version`, `exportedAt` timestamp, accounts (including `isCreditLine`, `creditLimit`, and `dueDay`), transactions, debts with repayments, and installments with all `Decimal` values serialized as strings to avoid precision loss.
+- **Import JSON backup** opens the iOS file picker (`.fileImporter`), validates the backup file, asks for confirmation, and **merges** records by UUID (skipping duplicates and never deleting existing data), then displays a summary of imported and skipped records.
+
+## App Icon & Polish
+
+- **App Icon**: Generated opaque dark-and-blue Philippine peso (`₱`) icon in `App/Assets.xcassets/AppIcon.appiconset` covering all required iPhone sizes (`20@2x` through `1024×1024`).
+- **Home Top Bar**: Avatar opens **Profile & Settings** (editable display name in `AppStorage`), Bell opens **Reminders** (overdue installments, overdue Utang, overdue/upcoming PayLater bills, and installments due within 7 days — badge hides automatically when empty), and Support opens **Help & Tips**.
+- **Safety & Accessibility**: Keypad caps amounts at `₱9,999,999.99`, Save buttons disable while saving to prevent double entries, failed saves surface user-facing alerts, and Dynamic Type scales large figures cleanly with accessibility labels on interactive buttons.
 
 ## Control Center Quick-Add (Shortcuts)
 

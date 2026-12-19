@@ -6,6 +6,7 @@ struct MonthlyAnalyticsSection: View {
     let accounts: [Account]
     let installments: [Installment]
     let debts: [Debt]
+    var onAddTransaction: ((TransactionKind) -> Void)? = nil
 
     @State private var selectedMonth: Date = AnalyticsCalculator.startOfMonth(for: Date())
     @State private var selectedMetric: AnalyticsMetric = .spent
@@ -344,9 +345,40 @@ struct MonthlyAnalyticsSection: View {
                 .font(.system(size: 12))
                 .foregroundStyle(AppTheme.textSecondary)
                 .multilineTextAlignment(.center)
+
+            if canGoNextMonth {
+                Button {
+                    Haptics.selection()
+                    selectedChartDate = nil
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        selectedMonth = AnalyticsCalculator.startOfMonth(for: Date())
+                    }
+                } label: {
+                    Text("Jump to This Month")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(AppTheme.darkSurface))
+                }
+                .buttonStyle(ScalePressButtonStyle())
+            } else if let onAddTransaction {
+                Button {
+                    Haptics.impactLight()
+                    onAddTransaction(selectedMetric == .spent ? .expense : .income)
+                } label: {
+                    Text(selectedMetric == .spent ? "Add Expense" : "Add Income")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 8)
+                        .background(Capsule().fill(AppTheme.darkSurface))
+                }
+                .buttonStyle(ScalePressButtonStyle())
+            }
         }
         .frame(maxWidth: .infinity)
-        .frame(height: 170)
+        .frame(minHeight: 176)
     }
 
     // MARK: - Stat Cards

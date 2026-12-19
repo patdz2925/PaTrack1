@@ -17,6 +17,8 @@ struct AddTransactionSheet: View {
     @State private var selectedAccountUUID: UUID?
     @State private var date: Date
     @State private var note: String
+    @State private var isSaving: Bool = false
+    @State private var saveErrorMessage: String? = nil
 
     @FocusState private var isNoteFocused: Bool
 
@@ -144,6 +146,17 @@ struct AddTransactionSheet: View {
             if selectedAccountUUID == nil {
                 selectedAccountUUID = BalanceCalculator.defaultAccount(from: availableAccounts)?.uuid
             }
+        }
+        .alert(
+            "Could Not Save",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred while saving.")
         }
     }
 
@@ -401,18 +414,18 @@ struct AddTransactionSheet: View {
             Button {
                 saveTransaction()
             } label: {
-                Text(editingTransaction == nil ? "Save Transaction" : "Save Changes")
+                Text(isSaving ? "Saving…" : (editingTransaction == nil ? "Save Transaction" : "Save Changes"))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .background(
                         Capsule()
-                            .fill(canSave ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
+                            .fill((canSave && !isSaving) ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
                     )
             }
             .buttonStyle(ScalePressButtonStyle())
-            .disabled(!canSave)
+            .disabled(!canSave || isSaving)
             .padding(.horizontal, AppTheme.screenHorizontalPadding)
             .padding(.top, 10)
             .padding(.bottom, 12)
@@ -423,7 +436,8 @@ struct AddTransactionSheet: View {
     // MARK: - Persistence
 
     private func saveTransaction() {
-        guard canSave, let account = selectedAccount else { return }
+        guard !isSaving, canSave, let account = selectedAccount else { return }
+        isSaving = true
 
         let amount = amountInput.decimalValue
         let categoryRaw = selectedKind == .expense
@@ -431,6 +445,7 @@ struct AddTransactionSheet: View {
             : selectedIncomeCategory.rawValue
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        var insertedTransaction: Transaction? = nil
         if let existing = editingTransaction {
             existing.kind = selectedKind
             existing.amount = amount
@@ -454,16 +469,20 @@ struct AddTransactionSheet: View {
             )
             modelContext.insert(newTransaction)
             newTransaction.account = account
+            insertedTransaction = newTransaction
         }
 
         do {
             try modelContext.save()
+            Haptics.impactLight()
+            dismiss()
         } catch {
-            assertionFailure("Failed to save transaction: \(error)")
+            if let insertedTransaction {
+                modelContext.delete(insertedTransaction)
+            }
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
         }
-
-        Haptics.impactLight()
-        dismiss()
     }
 }
 

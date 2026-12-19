@@ -1,7 +1,10 @@
 import SwiftData
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct MoreView: View {
+    @Environment(\.modelContext) private var modelContext
+
     @Query(sort: \Account.sortOrder) private var accounts: [Account]
     @Query(sort: \Transaction.date, order: .reverse) private var transactions: [Transaction]
     @Query(sort: \Debt.createdAt, order: .reverse) private var debts: [Debt]
@@ -10,7 +13,12 @@ struct MoreView: View {
     @AppStorage("PaTrack.lastExportISOString") private var lastExportISOString: String = ""
 
     @State private var sharePayload: ShareSheetPayload? = nil
-    @State private var exportErrorMessage: String? = nil
+    @State private var isShowingFileImporter: Bool = false
+    @State private var pendingBackupImport: BackupImporter.PendingBackup? = nil
+    @State private var isImporting: Bool = false
+    @State private var importSummaryMessage: String? = nil
+    @State private var backupErrorTitle: String = "Export Failed"
+    @State private var backupErrorMessage: String? = nil
 
     private var hasAnyData: Bool {
         !accounts.isEmpty || !transactions.isEmpty || !debts.isEmpty || !installments.isEmpty
@@ -37,7 +45,7 @@ struct MoreView: View {
 
                 backupSection
 
-                upcomingShortcutCard
+                shortcutGuideCard
 
                 aboutCard
             }
@@ -54,18 +62,63 @@ struct MoreView: View {
                 }
             }
         }
-        .alert(
-            "Export Failed",
+        .fileImporter(
+            isPresented: $isShowingFileImporter,
+            allowedContentTypes: [.json],
+            allowsMultipleSelection: false
+        ) { result in
+            handleSelectedImportFile(result)
+        }
+        .confirmationDialog(
+            "Import JSON backup?",
             isPresented: Binding(
-                get: { exportErrorMessage != nil },
-                set: { if !$0 { exportErrorMessage = nil } }
+                get: { pendingBackupImport != nil },
+                set: { if !$0 { pendingBackupImport = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            Button("Import & Merge") {
+                if let pending = pendingBackupImport {
+                    confirmImport(pending)
+                }
+                pendingBackupImport = nil
+            }
+            .disabled(isImporting)
+
+            Button("Cancel", role: .cancel) {
+                pendingBackupImport = nil
+            }
+        } message: {
+            if let pending = pendingBackupImport {
+                let p = pending.payload
+                Text("Restore from \"\(pending.fileName)\"? Found \(p.accounts.count) accounts, \(p.transactions.count) transactions, \(p.debts.count) utang, and \(p.installments.count) installments. Existing records will be kept and duplicates skipped.")
+            }
+        }
+        .alert(
+            "Import Complete",
+            isPresented: Binding(
+                get: { importSummaryMessage != nil },
+                set: { if !$0 { importSummaryMessage = nil } }
             )
         ) {
             Button("OK", role: .cancel) {
-                exportErrorMessage = nil
+                importSummaryMessage = nil
             }
         } message: {
-            Text(exportErrorMessage ?? "An unexpected error occurred while creating your backup.")
+            Text(importSummaryMessage ?? "")
+        }
+        .alert(
+            backupErrorTitle,
+            isPresented: Binding(
+                get: { backupErrorMessage != nil },
+                set: { if !$0 { backupErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) {
+                backupErrorMessage = nil
+            }
+        } message: {
+            Text(backupErrorMessage ?? "An unexpected error occurred.")
         }
     }
 
@@ -90,11 +143,11 @@ struct MoreView: View {
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Export Your Data")
+                        Text("Backup & Restore")
                             .font(.system(size: 17, weight: .semibold))
                             .foregroundStyle(AppTheme.textPrimary)
 
-                        Text("Save offline copies to Files or Google Drive.")
+                        Text("Save offline copies or merge a JSON backup.")
                             .font(.system(size: 13, weight: .regular))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
@@ -105,34 +158,47 @@ struct MoreView: View {
                 if !hasAnyData {
                     emptyDataNotice(
                         title: "No data to export yet",
-                        message: "Add accounts, transactions, Utang, or installments first, then return here to save a backup."
+                        message: "Add accounts, transactions, Utang, or installments first — or restore from a JSON backup below."
                     )
                 } else if !hasActivityData {
                     emptyDataNotice(
                         title: "Only starter accounts saved",
-                        message: "You have no transactions, Utang, or installments yet, but you can still export your accounts."
+                        message: "You have no transactions, Utang, or installments yet, but you can still export your accounts or import a backup."
                     )
                 }
 
                 VStack(spacing: 10) {
-                    exportActionButton(
+                    backupActionButton(
                         title: "Export CSV",
                         subtitle: "Transactions & accounts spreadsheets (.csv)",
                         systemName: "tablecells.fill",
+                        trailingIcon: "square.and.arrow.up",
                         tint: AppTheme.accent,
                         isEnabled: hasAnyData
                     ) {
                         handleCSVExport()
                     }
 
-                    exportActionButton(
+                    backupActionButton(
                         title: "Export JSON",
                         subtitle: "Full backup with Utang & installments (.json)",
                         systemName: "doc.text.fill",
+                        trailingIcon: "square.and.arrow.up",
                         tint: AppTheme.darkSurface,
                         isEnabled: hasAnyData
                     ) {
                         handleJSONExport()
+                    }
+
+                    backupActionButton(
+                        title: isImporting ? "Importing…" : "Import JSON backup",
+                        subtitle: "Merge records from a PaTrack JSON file",
+                        systemName: "square.and.arrow.down.fill",
+                        trailingIcon: "folder",
+                        tint: AppTheme.success,
+                        isEnabled: !isImporting
+                    ) {
+                        isShowingFileImporter = true
                     }
                 }
 
@@ -197,10 +263,11 @@ struct MoreView: View {
         )
     }
 
-    private func exportActionButton(
+    private func backupActionButton(
         title: String,
         subtitle: String,
         systemName: String,
+        trailingIcon: String,
         tint: Color,
         isEnabled: Bool,
         action: @escaping () -> Void
@@ -234,7 +301,7 @@ struct MoreView: View {
 
                 Spacer(minLength: 6)
 
-                Image(systemName: "square.and.arrow.up")
+                Image(systemName: trailingIcon)
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(isEnabled ? AppTheme.accent : AppTheme.textTertiary)
             }
@@ -246,6 +313,7 @@ struct MoreView: View {
         }
         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.97))
         .disabled(!isEnabled)
+        .accessibilityLabel(title)
     }
 
     private var lastExportRow: some View {
@@ -270,7 +338,7 @@ struct MoreView: View {
 
     // MARK: - Secondary Cards
 
-    private var upcomingShortcutCard: some View {
+    private var shortcutGuideCard: some View {
         HStack(spacing: 12) {
             ZStack {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
@@ -313,7 +381,7 @@ struct MoreView: View {
         .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 18)
     }
 
-    // MARK: - Export Actions
+    // MARK: - Export & Import Actions
 
     private func handleCSVExport() {
         do {
@@ -323,7 +391,8 @@ struct MoreView: View {
             )
             sharePayload = ShareSheetPayload(items: urls)
         } catch {
-            exportErrorMessage = error.localizedDescription
+            backupErrorTitle = "Export Failed"
+            backupErrorMessage = error.localizedDescription
         }
     }
 
@@ -337,7 +406,41 @@ struct MoreView: View {
             )
             sharePayload = ShareSheetPayload(items: [url])
         } catch {
-            exportErrorMessage = error.localizedDescription
+            backupErrorTitle = "Export Failed"
+            backupErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func handleSelectedImportFile(_ result: Result<[URL], Error>) {
+        switch result {
+        case .success(let urls):
+            guard let url = urls.first else { return }
+            do {
+                let pending = try BackupImporter.loadBackup(from: url)
+                pendingBackupImport = pending
+            } catch {
+                backupErrorTitle = "Import Failed"
+                backupErrorMessage = error.localizedDescription
+            }
+        case .failure(let error):
+            backupErrorTitle = "Import Failed"
+            backupErrorMessage = error.localizedDescription
+        }
+    }
+
+    private func confirmImport(_ pending: BackupImporter.PendingBackup) {
+        guard !isImporting else { return }
+        isImporting = true
+
+        do {
+            let summary = try BackupImporter.merge(payload: pending.payload, into: modelContext)
+            isImporting = false
+            importSummaryMessage = summary.readableDescription
+            Haptics.notifySuccess()
+        } catch {
+            isImporting = false
+            backupErrorTitle = "Import Failed"
+            backupErrorMessage = error.localizedDescription
         }
     }
 

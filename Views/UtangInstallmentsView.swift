@@ -32,6 +32,13 @@ struct UtangInstallmentsView: View {
     @State private var payingInstallment: Installment? = nil
     @State private var pendingDeleteInstallment: Installment? = nil
     @State private var pendingUndoInstallment: Installment? = nil
+    @State private var chartAddKind: ChartAddKindWrapper? = nil
+    @State private var saveErrorMessage: String? = nil
+
+    private struct ChartAddKindWrapper: Identifiable {
+        let kind: TransactionKind
+        var id: String { kind.rawValue }
+    }
 
     private enum DebtFilter: String, CaseIterable, Identifiable {
         case all = "All"
@@ -108,7 +115,9 @@ struct UtangInstallmentsView: View {
                         accounts: accounts,
                         installments: installments,
                         debts: debts
-                    )
+                    ) { kind in
+                        chartAddKind = ChartAddKindWrapper(kind: kind)
+                    }
 
                     mainSegmentedControl
                         .id("utangInstallmentsAnchor")
@@ -146,6 +155,9 @@ struct UtangInstallmentsView: View {
         }
         .sheet(item: $payingInstallment) { installment in
             MarkInstallmentPaidSheet(installment: installment)
+        }
+        .sheet(item: $chartAddKind) { wrapper in
+            AddTransactionSheet(initialKind: wrapper.kind)
         }
         .confirmationDialog(
             "Delete utang?",
@@ -212,6 +224,17 @@ struct UtangInstallmentsView: View {
             if let installment = pendingUndoInstallment {
                 Text("Move \"\(installment.itemName)\" back from \(installment.safePaidPayments) of \(installment.safeTotalPayments) and remove its linked expense transaction?")
             }
+        }
+        .alert(
+            "Could Not Save",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred.")
         }
     }
 
@@ -346,9 +369,16 @@ struct UtangInstallmentsView: View {
                     iconName: "person.2.fill",
                     title: debtFilter == .all ? "No utang tracked yet" : "No matching utang",
                     subtitle: debtFilter == .all
-                        ? "Tap the + button to track money you owe or money owed to you."
-                        : "Try switching the filter or add a new utang record."
-                )
+                        ? "Keep track of money you owe or money owed to you with partial repayments."
+                        : "Switch back to All or add a new utang entry.",
+                    buttonTitle: debtFilter == .all ? "Add Utang" : "Show All"
+                ) {
+                    if debtFilter == .all {
+                        isShowingAddDebt = true
+                    } else {
+                        debtFilter = .all
+                    }
+                }
             } else {
                 LazyVStack(spacing: 12) {
                     ForEach(filteredDebts) { debt in
@@ -492,8 +522,11 @@ struct UtangInstallmentsView: View {
                 emptyStateCard(
                     iconName: "calendar.badge.clock",
                     title: "No installments yet",
-                    subtitle: "Tap the + button to track monthly installment plans and due dates."
-                )
+                    subtitle: "Track monthly installment plans, due dates, and payment progress here.",
+                    buttonTitle: "Add Installment"
+                ) {
+                    isShowingAddInstallment = true
+                }
             } else {
                 LazyVStack(spacing: 12) {
                     ForEach(sortedInstallments) { installment in
@@ -685,7 +718,13 @@ struct UtangInstallmentsView: View {
         .frame(height: 7)
     }
 
-    private func emptyStateCard(iconName: String, title: String, subtitle: String) -> some View {
+    private func emptyStateCard(
+        iconName: String,
+        title: String,
+        subtitle: String,
+        buttonTitle: String,
+        action: @escaping () -> Void
+    ) -> some View {
         VStack(spacing: 12) {
             ZStack {
                 Circle()
@@ -705,9 +744,23 @@ struct UtangInstallmentsView: View {
                     .foregroundStyle(AppTheme.textSecondary)
                     .multilineTextAlignment(.center)
             }
+
+            Button {
+                Haptics.impactLight()
+                action()
+            } label: {
+                Text(buttonTitle)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 9)
+                    .background(Capsule().fill(AppTheme.darkSurface))
+            }
+            .buttonStyle(ScalePressButtonStyle())
+            .padding(.top, 2)
         }
         .frame(maxWidth: .infinity)
-        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 26)
+        .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 24)
     }
 
     private func debtSortRank(_ debt: Debt) -> Int {
@@ -728,10 +781,10 @@ struct UtangInstallmentsView: View {
         modelContext.delete(debt)
         do {
             try modelContext.save()
+            Haptics.impactLight()
         } catch {
-            assertionFailure("Failed to delete debt: \(error)")
+            saveErrorMessage = error.localizedDescription
         }
-        Haptics.impactLight()
     }
 
     private func deleteInstallment(_ installment: Installment) {
@@ -739,10 +792,10 @@ struct UtangInstallmentsView: View {
         modelContext.delete(installment)
         do {
             try modelContext.save()
+            Haptics.impactLight()
         } catch {
-            assertionFailure("Failed to delete installment: \(error)")
+            saveErrorMessage = error.localizedDescription
         }
-        Haptics.impactLight()
     }
 
     private func undoLastPayment(for installment: Installment) {
@@ -777,11 +830,10 @@ struct UtangInstallmentsView: View {
 
         do {
             try modelContext.save()
+            Haptics.impactLight()
         } catch {
-            assertionFailure("Failed to undo installment payment: \(error)")
+            saveErrorMessage = error.localizedDescription
         }
-
-        Haptics.impactLight()
     }
 }
 

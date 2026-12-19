@@ -365,6 +365,53 @@ extension BackupExporter {
         let creditLimit: String
         let dueDay: Int
         let createdAt: String
+
+        init(
+            uuid: String,
+            name: String,
+            iconName: String,
+            colorHex: String,
+            initialBalance: String,
+            currentBalance: String,
+            isDefault: Bool,
+            isArchived: Bool,
+            sortOrder: Int,
+            isCreditLine: Bool,
+            creditLimit: String,
+            dueDay: Int,
+            createdAt: String
+        ) {
+            self.uuid = uuid
+            self.name = name
+            self.iconName = iconName
+            self.colorHex = colorHex
+            self.initialBalance = initialBalance
+            self.currentBalance = currentBalance
+            self.isDefault = isDefault
+            self.isArchived = isArchived
+            self.sortOrder = sortOrder
+            self.isCreditLine = isCreditLine
+            self.creditLimit = creditLimit
+            self.dueDay = dueDay
+            self.createdAt = createdAt
+        }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            self.uuid = try container.decode(String.self, forKey: .uuid)
+            self.name = try container.decode(String.self, forKey: .name)
+            self.iconName = try container.decodeIfPresent(String.self, forKey: .iconName) ?? "banknote.fill"
+            self.colorHex = try container.decodeIfPresent(String.self, forKey: .colorHex) ?? "#2F7DE1"
+            self.initialBalance = try container.decodeIfPresent(String.self, forKey: .initialBalance) ?? "0.00"
+            self.currentBalance = try container.decodeIfPresent(String.self, forKey: .currentBalance) ?? self.initialBalance
+            self.isDefault = try container.decodeIfPresent(Bool.self, forKey: .isDefault) ?? false
+            self.isArchived = try container.decodeIfPresent(Bool.self, forKey: .isArchived) ?? false
+            self.sortOrder = try container.decodeIfPresent(Int.self, forKey: .sortOrder) ?? 0
+            self.isCreditLine = try container.decodeIfPresent(Bool.self, forKey: .isCreditLine) ?? false
+            self.creditLimit = try container.decodeIfPresent(String.self, forKey: .creditLimit) ?? "0.00"
+            self.dueDay = try container.decodeIfPresent(Int.self, forKey: .dueDay) ?? 0
+            self.createdAt = try container.decodeIfPresent(String.self, forKey: .createdAt) ?? ""
+        }
     }
 
     struct TransactionBackupDTO: Codable {

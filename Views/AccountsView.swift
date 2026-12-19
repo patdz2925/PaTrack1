@@ -13,6 +13,8 @@ struct AccountsView: View {
     @State private var renamingAccount: Account? = nil
     @State private var editingCreditLineAccount: Account? = nil
     @State private var pendingDeleteAccount: Account? = nil
+    @State private var isArchivedExpanded: Bool = false
+    @State private var saveErrorMessage: String? = nil
 
     private struct PayBillPreset: Identifiable {
         let id = UUID()
@@ -53,9 +55,7 @@ struct AccountsView: View {
                     creditLinesSection
                 }
 
-                if !archivedAccounts.isEmpty {
-                    archivedAccountsSection
-                }
+                archivedAccountsSection
             }
             .padding(.horizontal, AppTheme.screenHorizontalPadding)
             .padding(.top, 12)
@@ -101,6 +101,17 @@ struct AccountsView: View {
             if let account = pendingDeleteAccount {
                 Text("Permanently remove \"\(account.name)\"? This action cannot be undone.")
             }
+        }
+        .alert(
+            "Could Not Save",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred while updating the account.")
         }
     }
 
@@ -192,9 +203,23 @@ struct AccountsView: View {
                     Text("No active wallet accounts")
                         .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(AppTheme.textPrimary)
-                    Text("Tap the + button to add an account.")
+                    Text("Tap below to add your first account.")
                         .font(.system(size: 13))
                         .foregroundStyle(AppTheme.textSecondary)
+
+                    Button {
+                        Haptics.impactLight()
+                        isShowingAddAccount = true
+                    } label: {
+                        Text("Add Account")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 9)
+                            .background(Capsule().fill(AppTheme.darkSurface))
+                    }
+                    .buttonStyle(ScalePressButtonStyle())
+                    .padding(.top, 4)
                 }
                 .frame(maxWidth: .infinity)
                 .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 24)
@@ -224,18 +249,77 @@ struct AccountsView: View {
 
     private var archivedAccountsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Archived")
-                .font(.system(size: 15, weight: .bold))
-                .foregroundStyle(AppTheme.textSecondary)
+            Button {
+                Haptics.selection()
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isArchivedExpanded.toggle()
+                }
+            } label: {
+                HStack {
+                    Text("Archived (\(archivedAccounts.count))")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(AppTheme.textSecondary)
 
-            LazyVStack(spacing: 12) {
-                ForEach(archivedAccounts) { account in
-                    if account.isCreditLine {
-                        creditLineCard(account)
-                            .opacity(0.78)
-                    } else {
-                        walletAccountCard(account)
-                            .opacity(0.78)
+                    Spacer()
+
+                    Image(systemName: isArchivedExpanded ? "chevron.up" : "chevron.down")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Toggle archived accounts section")
+
+            if isArchivedExpanded || !archivedAccounts.isEmpty {
+                if archivedAccounts.isEmpty {
+                    VStack(spacing: 10) {
+                        ZStack {
+                            Circle()
+                                .fill(AppTheme.subtleFill)
+                                .frame(width: 48, height: 48)
+                            Image(systemName: "archivebox.fill")
+                                .font(.system(size: 20, weight: .semibold))
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+
+                        Text("No archived accounts")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(AppTheme.textPrimary)
+
+                        Text("Archive an account from its menu to hide it without losing transaction history.")
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .multilineTextAlignment(.center)
+
+                        Button {
+                            Haptics.selection()
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                isArchivedExpanded = false
+                            }
+                        } label: {
+                            Text("Hide")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(AppTheme.textPrimary)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 7)
+                                .background(Capsule().fill(AppTheme.subtleFill))
+                        }
+                        .buttonStyle(ScalePressButtonStyle())
+                    }
+                    .frame(maxWidth: .infinity)
+                    .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 20)
+                } else if isArchivedExpanded {
+                    LazyVStack(spacing: 12) {
+                        ForEach(archivedAccounts) { account in
+                            if account.isCreditLine {
+                                creditLineCard(account)
+                                    .opacity(0.78)
+                            } else {
+                                walletAccountCard(account)
+                                    .opacity(0.78)
+                            }
+                        }
                     }
                 }
             }
@@ -291,6 +375,7 @@ struct AccountsView: View {
                 .font(.system(size: 16, weight: .bold).monospacedDigit())
                 .foregroundStyle(balance < .zero ? AppTheme.danger : AppTheme.textPrimary)
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
 
             accountActionMenu(for: account)
         }
@@ -524,13 +609,15 @@ struct AccountsView: View {
         if !account.isArchived && !account.isCreditLine && activeWalletAccounts.count <= 1 {
             return
         }
+        let previousState = account.isArchived
         account.isArchived.toggle()
         do {
             try modelContext.save()
+            Haptics.impactLight()
         } catch {
-            assertionFailure("Failed to toggle account archive state: \(error)")
+            account.isArchived = previousState
+            saveErrorMessage = error.localizedDescription
         }
-        Haptics.impactLight()
     }
 
     private func deleteAccount(_ account: Account) {
@@ -538,10 +625,10 @@ struct AccountsView: View {
         modelContext.delete(account)
         do {
             try modelContext.save()
+            Haptics.impactLight()
         } catch {
-            assertionFailure("Failed to delete account: \(error)")
+            saveErrorMessage = error.localizedDescription
         }
-        Haptics.impactLight()
     }
 }
 
@@ -556,6 +643,8 @@ private struct EditCreditLineSheet: View {
     @State private var limitInput: AmountInputState
     @State private var hasDueDay: Bool
     @State private var selectedDueDay: Int
+    @State private var isSaving: Bool = false
+    @State private var saveErrorMessage: String? = nil
 
     init(account: Account) {
         self.account = account
@@ -644,39 +733,56 @@ private struct EditCreditLineSheet: View {
                 Button {
                     saveCreditLine()
                 } label: {
-                    Text("Save Credit Line")
+                    Text(isSaving ? "Saving…" : "Save Credit Line")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
                         .background(
                             Capsule()
-                                .fill(canSave ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
+                                .fill((canSave && !isSaving) ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
                         )
                 }
                 .buttonStyle(ScalePressButtonStyle())
-                .disabled(!canSave)
+                .disabled(!canSave || isSaving)
                 .padding(.horizontal, AppTheme.screenHorizontalPadding)
                 .padding(.top, 10)
                 .padding(.bottom, 12)
             }
             .background(AppTheme.background.opacity(0.96))
         }
+        .alert(
+            "Could Not Save",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred while saving credit line settings.")
+        }
     }
 
     private func saveCreditLine() {
-        guard canSave else { return }
+        guard !isSaving, canSave else { return }
+        isSaving = true
+        let previousLimit = account.creditLimit
+        let previousDueDay = account.dueDay
+
         account.creditLimit = limitInput.decimalValue
         account.dueDay = hasDueDay ? selectedDueDay : 0
 
         do {
             try modelContext.save()
+            Haptics.impactLight()
+            dismiss()
         } catch {
-            assertionFailure("Failed to update credit line settings: \(error)")
+            account.creditLimit = previousLimit
+            account.dueDay = previousDueDay
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
         }
-
-        Haptics.impactLight()
-        dismiss()
     }
 }
 
@@ -692,6 +798,8 @@ private struct AddAccountSheet: View {
     @State private var startingBalanceInput = AmountInputState()
     @State private var selectedIcon: String = "building.columns.fill"
     @State private var selectedColorHex: String = "#2F7DE1"
+    @State private var isSaving: Bool = false
+    @State private var saveErrorMessage: String? = nil
 
     private let iconOptions = [
         "building.columns.fill",
@@ -743,23 +851,34 @@ private struct AddAccountSheet: View {
                 Button {
                     saveAccount()
                 } label: {
-                    Text("Add Account")
+                    Text(isSaving ? "Saving…" : "Add Account")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
                         .background(
                             Capsule()
-                                .fill(canSave ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
+                                .fill((canSave && !isSaving) ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
                         )
                 }
                 .buttonStyle(ScalePressButtonStyle())
-                .disabled(!canSave)
+                .disabled(!canSave || isSaving)
                 .padding(.horizontal, AppTheme.screenHorizontalPadding)
                 .padding(.top, 10)
                 .padding(.bottom, 12)
             }
             .background(AppTheme.background.opacity(0.96))
+        }
+        .alert(
+            "Could Not Save",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred while creating the account.")
         }
     }
 
@@ -867,7 +986,8 @@ private struct AddAccountSheet: View {
     }
 
     private func saveAccount() {
-        guard canSave else { return }
+        guard !isSaving, canSave else { return }
+        isSaving = true
 
         let account = Account(
             name: trimmedName,
@@ -882,12 +1002,13 @@ private struct AddAccountSheet: View {
         modelContext.insert(account)
         do {
             try modelContext.save()
+            Haptics.impactLight()
+            dismiss()
         } catch {
-            assertionFailure("Failed to create account: \(error)")
+            modelContext.delete(account)
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
         }
-
-        Haptics.impactLight()
-        dismiss()
     }
 }
 
@@ -899,6 +1020,8 @@ private struct RenameAccountSheet: View {
 
     let account: Account
     @State private var name: String
+    @State private var isSaving: Bool = false
+    @State private var saveErrorMessage: String? = nil
 
     init(account: Account) {
         self.account = account
@@ -941,18 +1064,18 @@ private struct RenameAccountSheet: View {
                 Button {
                     saveRename()
                 } label: {
-                    Text("Save Name")
+                    Text(isSaving ? "Saving…" : "Save Name")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
                         .background(
                             Capsule()
-                                .fill(!trimmedName.isEmpty ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
+                                .fill((!trimmedName.isEmpty && !isSaving) ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
                         )
                 }
                 .buttonStyle(ScalePressButtonStyle())
-                .disabled(trimmedName.isEmpty)
+                .disabled(trimmedName.isEmpty || isSaving)
 
                 Spacer()
             }
@@ -960,18 +1083,33 @@ private struct RenameAccountSheet: View {
             .padding(.top, 14)
         }
         .presentationDetents([.height(290)])
+        .alert(
+            "Could Not Rename",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred while renaming the account.")
+        }
     }
 
     private func saveRename() {
-        guard !trimmedName.isEmpty else { return }
+        guard !isSaving, !trimmedName.isEmpty else { return }
+        isSaving = true
+        let previousName = account.name
         account.name = trimmedName
         do {
             try modelContext.save()
+            Haptics.impactLight()
+            dismiss()
         } catch {
-            assertionFailure("Failed to rename account: \(error)")
+            account.name = previousName
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
         }
-        Haptics.impactLight()
-        dismiss()
     }
 }
 

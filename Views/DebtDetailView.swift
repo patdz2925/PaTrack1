@@ -13,6 +13,7 @@ struct DebtDetailView: View {
     @State private var isShowingAddRepayment: Bool = false
     @State private var isShowingEditDebt: Bool = false
     @State private var pendingDeleteRepayment: Repayment? = nil
+    @State private var saveErrorMessage: String? = nil
 
     private var isOverdue: Bool {
         debt.isOverdue()
@@ -76,6 +77,17 @@ struct DebtDetailView: View {
             if let repayment = pendingDeleteRepayment {
                 Text("Remove this \(CurrencyFormatter.format(repayment.amount)) repayment and its linked transaction? Account balances will update automatically.")
             }
+        }
+        .alert(
+            "Could Not Save",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred.")
         }
     }
 
@@ -369,11 +381,10 @@ struct DebtDetailView: View {
 
         do {
             try modelContext.save()
+            Haptics.impactLight()
         } catch {
-            assertionFailure("Failed to delete repayment: \(error)")
+            saveErrorMessage = error.localizedDescription
         }
-
-        Haptics.impactLight()
     }
 }
 
@@ -391,6 +402,8 @@ private struct AddRepaymentSheet: View {
     @State private var date: Date = Date()
     @State private var selectedAccountUUID: UUID? = nil
     @State private var note: String = ""
+    @State private var isSaving: Bool = false
+    @State private var saveErrorMessage: String? = nil
 
     private var activeAccounts: [Account] {
         accounts.filter { !$0.isArchived }
@@ -440,18 +453,18 @@ private struct AddRepaymentSheet: View {
                 Button {
                     saveRepayment()
                 } label: {
-                    Text("Save Repayment")
+                    Text(isSaving ? "Saving…" : "Save Repayment")
                         .font(.system(size: 16, weight: .bold))
                         .foregroundStyle(.white)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 16)
                         .background(
                             Capsule()
-                                .fill(canSave ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
+                                .fill((canSave && !isSaving) ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
                         )
                 }
                 .buttonStyle(ScalePressButtonStyle())
-                .disabled(!canSave)
+                .disabled(!canSave || isSaving)
                 .padding(.horizontal, AppTheme.screenHorizontalPadding)
                 .padding(.top, 10)
                 .padding(.bottom, 12)
@@ -462,6 +475,17 @@ private struct AddRepaymentSheet: View {
             if selectedAccountUUID == nil {
                 selectedAccountUUID = BalanceCalculator.defaultAccount(from: activeAccounts)?.uuid
             }
+        }
+        .alert(
+            "Could Not Save",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred while saving the repayment.")
         }
     }
 
@@ -582,7 +606,8 @@ private struct AddRepaymentSheet: View {
     }
 
     private func saveRepayment() {
-        guard canSave, let account = selectedAccount else { return }
+        guard !isSaving, canSave, let account = selectedAccount else { return }
+        isSaving = true
 
         let amount = amountInput.decimalValue
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -628,11 +653,13 @@ private struct AddRepaymentSheet: View {
 
         do {
             try modelContext.save()
+            Haptics.notifySuccess()
+            dismiss()
         } catch {
-            assertionFailure("Failed to save repayment and linked transaction: \(error)")
+            modelContext.delete(repayment)
+            modelContext.delete(linkedTransaction)
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
         }
-
-        Haptics.notifySuccess()
-        dismiss()
     }
 }

@@ -50,6 +50,7 @@ struct TransactionRowView: View {
                     .font(.system(size: 15, weight: .semibold).monospacedDigit())
                     .foregroundStyle(amountColor)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.75)
 
                 Text(transaction.date, format: .dateTime.day().month(.abbreviated).year())
                     .font(.system(size: 12, weight: .regular))

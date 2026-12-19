@@ -15,6 +15,8 @@ struct TransferSheet: View {
     @State private var amountInput: AmountInputState
     @State private var date: Date
     @State private var note: String
+    @State private var isSaving: Bool = false
+    @State private var saveErrorMessage: String? = nil
 
     init(
         editingTransaction: Transaction? = nil,
@@ -131,6 +133,17 @@ struct TransferSheet: View {
         }
         .onAppear {
             assignDefaultAccountsIfNeeded()
+        }
+        .alert(
+            "Could Not Save",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred while saving the transfer.")
         }
     }
 
@@ -318,18 +331,18 @@ struct TransferSheet: View {
             Button {
                 saveTransfer()
             } label: {
-                Text(editingTransaction == nil ? (isBillPaymentPreset ? "Confirm Payment" : "Save Transfer") : "Save Changes")
+                Text(isSaving ? "Saving…" : (editingTransaction == nil ? (isBillPaymentPreset ? "Confirm Payment" : "Save Transfer") : "Save Changes"))
                     .font(.system(size: 16, weight: .bold))
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 16)
                     .background(
                         Capsule()
-                            .fill(canSave ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
+                            .fill((canSave && !isSaving) ? AppTheme.darkSurface : AppTheme.textTertiary.opacity(0.45))
                     )
             }
             .buttonStyle(ScalePressButtonStyle())
-            .disabled(!canSave)
+            .disabled(!canSave || isSaving)
             .padding(.horizontal, AppTheme.screenHorizontalPadding)
             .padding(.top, 10)
             .padding(.bottom, 12)
@@ -373,11 +386,13 @@ struct TransferSheet: View {
     }
 
     private func saveTransfer() {
-        guard canSave, let from = fromAccount, let to = toAccount else { return }
+        guard !isSaving, canSave, let from = fromAccount, let to = toAccount else { return }
+        isSaving = true
 
         let amount = amountInput.decimalValue
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
 
+        var insertedTransfer: Transaction? = nil
         if let existing = editingTransaction {
             existing.kind = .transfer
             existing.amount = amount
@@ -403,16 +418,20 @@ struct TransferSheet: View {
             )
             modelContext.insert(transfer)
             transfer.account = from
+            insertedTransfer = transfer
         }
 
         do {
             try modelContext.save()
+            Haptics.impactLight()
+            dismiss()
         } catch {
-            assertionFailure("Failed to save transfer: \(error)")
+            if let insertedTransfer {
+                modelContext.delete(insertedTransfer)
+            }
+            isSaving = false
+            saveErrorMessage = error.localizedDescription
         }
-
-        Haptics.impactLight()
-        dismiss()
     }
 }
 

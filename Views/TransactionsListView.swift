@@ -19,6 +19,7 @@ struct TransactionsListView: View {
     @State private var editingTransfer: Transaction? = nil
     @State private var isShowingAddSheet: Bool = false
     @State private var pendingDeleteTransaction: Transaction? = nil
+    @State private var saveErrorMessage: String? = nil
 
     private enum KindFilter: String, CaseIterable, Identifiable {
         case all = "All"
@@ -203,6 +204,17 @@ struct TransactionsListView: View {
                 Text("Remove \(target.displayTitle(accounts: accounts)) (\(CurrencyFormatter.format(target.amount)))? Account balances will adjust automatically.")
             }
         }
+        .alert(
+            "Could Not Delete",
+            isPresented: Binding(
+                get: { saveErrorMessage != nil },
+                set: { if !$0 { saveErrorMessage = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { saveErrorMessage = nil }
+        } message: {
+            Text(saveErrorMessage ?? "An unexpected error occurred while deleting the transaction.")
+        }
     }
 
     // MARK: - Header & Filters
@@ -378,6 +390,19 @@ struct TransactionsListView: View {
                         .background(Capsule().fill(AppTheme.darkSurface))
                 }
                 .buttonStyle(ScalePressButtonStyle())
+            } else {
+                Button {
+                    Haptics.impactLight()
+                    isShowingAddSheet = true
+                } label: {
+                    Text("Add Transaction")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
+                        .background(Capsule().fill(AppTheme.darkSurface))
+                }
+                .buttonStyle(ScalePressButtonStyle())
             }
         }
         .padding(28)
@@ -400,10 +425,10 @@ struct TransactionsListView: View {
         modelContext.delete(transaction)
         do {
             try modelContext.save()
+            Haptics.impactLight()
         } catch {
-            assertionFailure("Failed to delete transaction: \(error)")
+            saveErrorMessage = error.localizedDescription
         }
-        Haptics.impactLight()
     }
 
     private static func dayHeaderTitle(for dayStart: Date, calendar: Calendar) -> String {

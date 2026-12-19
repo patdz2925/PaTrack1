@@ -8,11 +8,15 @@ struct HomeView: View {
     @Query(sort: \Debt.createdAt, order: .reverse) private var debts: [Debt]
 
     @AppStorage("PaTrack.isBalanceHidden") private var isBalanceHidden: Bool = false
+    @AppStorage("PaTrack.displayName") private var displayName: String = ""
 
     var onSeeAllTransactions: () -> Void = {}
 
     @State private var activeAddKind: AddTransactionKindWrapper? = nil
     @State private var isShowingTransferSheet: Bool = false
+    @State private var isShowingProfileSheet: Bool = false
+    @State private var isShowingRemindersSheet: Bool = false
+    @State private var isShowingHelpSheet: Bool = false
     @State private var editingExpenseOrIncome: Transaction? = nil
     @State private var editingTransfer: Transaction? = nil
 
@@ -58,13 +62,20 @@ struct HomeView: View {
         Array(transactions.prefix(10))
     }
 
-    private var overdueCount: Int {
-        let overdueInstallments = installments.filter { $0.isOverdue() }.count
-        let overdueDebts = debts.filter { $0.direction == .iOwe && $0.isOverdue() }.count
-        let overdueCreditLines = activeCreditLineAccounts.filter {
-            BalanceCalculator.isCreditLineOverdue($0, transactions: transactions)
-        }.count
-        return overdueInstallments + overdueDebts + overdueCreditLines
+    private var reminders: [ReminderItem] {
+        ReminderCalculator.reminders(
+            installments: installments,
+            debts: debts,
+            accounts: accounts,
+            transactions: transactions
+        )
+    }
+
+    private var avatarInitials: String {
+        let trimmed = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return "" }
+        let parts = trimmed.split(separator: " ").prefix(2)
+        return parts.compactMap { $0.first.map(String.init) }.joined().uppercased()
     }
 
     var body: some View {
@@ -103,6 +114,15 @@ struct HomeView: View {
         .sheet(item: $editingTransfer) { transaction in
             TransferSheet(editingTransaction: transaction)
         }
+        .sheet(isPresented: $isShowingProfileSheet) {
+            ProfileSettingsSheet()
+        }
+        .sheet(isPresented: $isShowingRemindersSheet) {
+            RemindersSheet(reminders: reminders)
+        }
+        .sheet(isPresented: $isShowingHelpSheet) {
+            HelpGuideSheet()
+        }
     }
 
     // MARK: - Top Row
@@ -111,6 +131,7 @@ struct HomeView: View {
         HStack(spacing: 12) {
             Button {
                 Haptics.impactLight()
+                isShowingProfileSheet = true
             } label: {
                 ZStack {
                     Circle()
@@ -123,9 +144,15 @@ struct HomeView: View {
                         )
                         .frame(width: 36, height: 36)
 
-                    Image(systemName: "person.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(.white)
+                    if avatarInitials.isEmpty {
+                        Image(systemName: "person.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(.white)
+                    } else {
+                        Text(avatarInitials)
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
                 }
                 .frame(width: 44, height: 44)
                 .background(
@@ -140,23 +167,23 @@ struct HomeView: View {
                 )
             }
             .buttonStyle(ScalePressButtonStyle(pressedScale: 0.93))
-            .accessibilityLabel("Profile and menu")
+            .accessibilityLabel("Profile and settings")
 
             Spacer()
 
             RoundIconButton(
                 systemName: "headphones",
-                accessibilityLabel: "Support"
+                accessibilityLabel: "Help and quick-add guide"
             ) {
-                // Placeholder action
+                isShowingHelpSheet = true
             }
 
             RoundIconButton(
                 systemName: "bell.fill",
-                accessibilityLabel: "Notifications",
-                badgeCount: overdueCount
+                accessibilityLabel: reminders.isEmpty ? "Reminders" : "Reminders, \(reminders.count) items",
+                badgeCount: reminders.count
             ) {
-                // Placeholder action
+                isShowingRemindersSheet = true
             }
         }
     }
@@ -206,6 +233,8 @@ struct HomeView: View {
                         ? AppTheme.danger
                         : (payLaterOwed > .zero ? AppTheme.textPrimary : AppTheme.success)
                 )
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
                 .contentTransition(.numericText())
         }
         .paTrackCard(cornerRadius: 20, padding: 14)
@@ -335,11 +364,25 @@ struct HomeView: View {
                     .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(AppTheme.textPrimary)
 
-                Text("Tap Add Expense, Add Income, or Transfer above to log your first entry.")
+                Text("Tap below to log your first expense, income, or transfer.")
                     .font(.system(size: 13, weight: .regular))
                     .foregroundStyle(AppTheme.textSecondary)
                     .multilineTextAlignment(.center)
             }
+
+            Button {
+                Haptics.impactLight()
+                activeAddKind = AddTransactionKindWrapper(kind: .expense)
+            } label: {
+                Text("Add Expense")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 10)
+                    .background(Capsule().fill(AppTheme.darkSurface))
+            }
+            .buttonStyle(ScalePressButtonStyle())
+            .accessibilityLabel("Add your first expense")
         }
         .frame(maxWidth: .infinity)
         .paTrackCard(cornerRadius: AppTheme.cardCornerRadius, padding: 26)
