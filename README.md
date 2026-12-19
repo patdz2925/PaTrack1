@@ -12,7 +12,10 @@ The app supports two optional launch arguments for automated screenshot capture 
 ### Supported Screen Names
 
 #### Implemented so far (captured by `screenshots.yml`)
-- `home` — Phase 1 summary/home verification screen (replaced by the styled Home screen in Phase 2)
+- `home` — Home screen with hero balance card, quick actions, recent transactions, and floating tab bar
+- `accounts` — Accounts tab placeholder (with live account balances)
+- `progress` — Progress tab placeholder (with live Spent, Income, and Overdue summary cards)
+- `more` — More tab placeholder (export & quick-add previews)
 
 #### Planned for upcoming phases (accepted by `-screen`, added to `screenshots.yml` as built)
 - `add-transaction`
@@ -20,7 +23,6 @@ The app supports two optional launch arguments for automated screenshot capture 
 - `analytics`
 - `utang`
 - `installments`
-- `more`
 
 ## GitHub Actions Screenshot Previews
 

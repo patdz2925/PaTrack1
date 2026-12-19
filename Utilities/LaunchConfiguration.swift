@@ -2,6 +2,8 @@ import Foundation
 
 enum LaunchScreen: String, CaseIterable, Hashable, Sendable {
     case home = "home"
+    case accounts = "accounts"
+    case progress = "progress"
     case addTransaction = "add-transaction"
     case transactions = "transactions"
     case analytics = "analytics"
