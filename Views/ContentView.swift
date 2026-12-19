@@ -79,7 +79,10 @@ struct ContentView: View {
             AccountsView()
         case .progress:
             NavigationStack {
-                UtangInstallmentsView(selectedSegment: $progressSegment) { debt in
+                UtangInstallmentsView(
+                    selectedSegment: $progressSegment,
+                    shouldScrollToObligations: initialScreen == .utang || initialScreen == .installments
+                ) { debt in
                     selectedDebtForDetail = debt
                 }
                 .toolbar(.hidden, for: .navigationBar)

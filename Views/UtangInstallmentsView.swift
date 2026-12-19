@@ -17,9 +17,11 @@ struct UtangInstallmentsView: View {
     @Query(sort: \Account.sortOrder) private var accounts: [Account]
 
     @Binding var selectedSegment: ProgressSegment
+    var shouldScrollToObligations: Bool = false
     var onSelectDebt: (Debt) -> Void
 
     @State private var debtFilter: DebtFilter = .all
+    @State private var hasAppliedInitialScroll: Bool = false
 
     @State private var isShowingAddDebt: Bool = false
     @State private var editingDebt: Debt? = nil
@@ -65,15 +67,6 @@ struct UtangInstallmentsView: View {
         return CurrencyFormatter.rounded(sum)
     }
 
-    private var totalOverdue: Decimal {
-        BalanceCalculator.totalOverdue(
-            installments: installments,
-            debts: debts,
-            accounts: accounts,
-            transactions: transactions
-        )
-    }
-
     private var filteredDebts: [Debt] {
         debts
             .filter { debtFilter.matches($0) }
@@ -105,25 +98,38 @@ struct UtangInstallmentsView: View {
     }
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
-                topBar
+        ScrollViewReader { scrollProxy in
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: AppTheme.sectionSpacing) {
+                    topBar
 
-                // Reserved slot for Phase 5 monthly spending area chart
+                    MonthlyAnalyticsSection(
+                        transactions: transactions,
+                        accounts: accounts,
+                        installments: installments,
+                        debts: debts
+                    )
 
-                summaryCardsRow
+                    mainSegmentedControl
+                        .id("utangInstallmentsAnchor")
 
-                mainSegmentedControl
-
-                if selectedSegment == .utang {
-                    utangSection
-                } else {
-                    installmentsSection
+                    if selectedSegment == .utang {
+                        utangSection
+                    } else {
+                        installmentsSection
+                    }
+                }
+                .padding(.horizontal, AppTheme.screenHorizontalPadding)
+                .padding(.top, 12)
+                .padding(.bottom, AppTheme.floatingTabBarClearance)
+            }
+            .onAppear {
+                guard shouldScrollToObligations, !hasAppliedInitialScroll else { return }
+                hasAppliedInitialScroll = true
+                DispatchQueue.main.async {
+                    scrollProxy.scrollTo("utangInstallmentsAnchor", anchor: .top)
                 }
             }
-            .padding(.horizontal, AppTheme.screenHorizontalPadding)
-            .padding(.top, 12)
-            .padding(.bottom, AppTheme.floatingTabBarClearance)
         }
         .background(AppTheme.background.ignoresSafeArea())
         .sheet(isPresented: $isShowingAddDebt) {
@@ -213,11 +219,10 @@ struct UtangInstallmentsView: View {
 
     private var topBar: some View {
         HStack {
-            Text("Utang & Installments")
-                .font(.system(size: 24, weight: .bold))
+            Text("Progress")
+                .font(.system(size: 28, weight: .bold))
                 .foregroundStyle(AppTheme.textPrimary)
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
 
             Spacer(minLength: 10)
 
@@ -235,7 +240,7 @@ struct UtangInstallmentsView: View {
         .padding(.top, 4)
     }
 
-    private var summaryCardsRow: some View {
+    private var utangSummaryPair: some View {
         HStack(spacing: 10) {
             summaryStatCard(
                 label: "I owe",
@@ -247,12 +252,6 @@ struct UtangInstallmentsView: View {
                 label: "Owed to me",
                 value: CurrencyFormatter.format(totalOwedToMeRemaining),
                 valueColor: AppTheme.success
-            )
-
-            summaryStatCard(
-                label: "Overdue",
-                value: CurrencyFormatter.format(totalOverdue),
-                valueColor: totalOverdue > .zero ? AppTheme.danger : AppTheme.textPrimary
             )
         }
     }
@@ -317,6 +316,8 @@ struct UtangInstallmentsView: View {
 
     private var utangSection: some View {
         VStack(alignment: .leading, spacing: 14) {
+            utangSummaryPair
+
             HStack(spacing: 8) {
                 ForEach(DebtFilter.allCases) { filter in
                     let isSelected = debtFilter == filter

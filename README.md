@@ -32,12 +32,10 @@ The app supports two optional launch arguments for automated screenshot capture 
 - `add-transaction` — Add/Edit Transaction sheet with custom `Decimal` number pad, category chips (including `Interest` income), account picker, credit-limit warning, date, and note
 - `transactions` — Full Transactions list grouped by day with search, kind/account filters, tap to edit, and swipe to delete
 - `accounts` — Accounts screen with Wallets & Savings, Credit Lines (Owed/Available/usage bar, Edit credit line, Pay bill), add/rename/archive/delete management, and starter-account protection
-- `utang` — Utang & Installments screen (Utang tab with I owe / Owed to me / Overdue summary cards, All / I owe / Owed to me filter, progress bars, detail screen, and repayment logging linked to transactions)
-- `installments` — Utang & Installments screen (Installments tab with progress bars, overdue highlights, Mark as paid confirm sheet, and Undo last payment)
+- `progress` *(also accepts `analytics`)* — Progress screen showing the monthly Analytics section (month selector, big Spent/Income total & toggle, interactive Swift Charts cumulative area chart with drag tooltip and compact `₱` y-axis, Spent/Income/Overdue stat cards, and Top 5 expense categories) above Utang & Installments
+- `utang` — Progress screen scrolled to the Utang tab (I owe / Owed to me totals, All / I owe / Owed to me filter, progress bars, detail screen, and repayment logging linked to transactions)
+- `installments` — Progress screen scrolled to the Installments tab (progress bars, overdue highlights, Mark as paid confirm sheet, and Undo last payment)
 - `more` — More screen with offline Backup & Export (`Export CSV` for transactions & accounts, `Export JSON` full backup via iOS Share Sheet, and last export timestamp)
-
-#### Planned for upcoming phases (accepted by `-screen`, added to `screenshots.yml` as built)
-- `analytics`
 
 ## Backup & Export (Offline)
 

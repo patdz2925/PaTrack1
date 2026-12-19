@@ -172,12 +172,13 @@ jobs:
 
           xcrun simctl install booted "$APP_PATH"
 
-          # Screens implemented so far (add analytics in Phase 5)
+          # All implemented screens (progress captures the monthly Analytics chart)
           SCREENS=(
             "home"
             "add-transaction"
             "transactions"
             "accounts"
+            "progress"
             "utang"
             "installments"
             "more"
