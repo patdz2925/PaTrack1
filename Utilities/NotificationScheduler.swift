@@ -242,7 +242,7 @@ final class NotificationScheduler: NSObject, UNUserNotificationCenterDelegate {
     func pendingPaTrackNotificationCount() async -> Int {
         let requests = await UNUserNotificationCenter.current().pendingNotificationRequests()
         return requests.filter {
-            $0.identifier.hasPrefix(Self.identifierPrefix) && $0 != Self.testNotificationIdentifier
+            $0.identifier.hasPrefix(Self.identifierPrefix) && $0.identifier != Self.testNotificationIdentifier
         }.count
     }
 
