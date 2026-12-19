@@ -71,7 +71,7 @@ struct WalletCarouselView: View {
                 }
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
-            .frame(height: 276)
+            .frame(height: 238)
             .onChange(of: selectedIndex) { _, newValue in
                 hasTriggeredInitialOpen = true
                 if newValue >= items.count {

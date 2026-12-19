@@ -36,71 +36,52 @@ struct WalletCardView: View {
         reduceMotion || animationsDisabled
     }
 
-    private var headerTitle: String {
-        item.contentsStyle == .total ? "Wallet" : item.name
+    private var formattedAmount: String {
+        isBalanceHidden
+            ? CurrencyFormatter.masked()
+            : CurrencyFormatter.format(displayedBalance)
     }
 
-    private var formattedAmountParts: (whole: String, fraction: String) {
-        let full = CurrencyFormatter.format(displayedBalance)
-        if let dotIndex = full.lastIndex(of: ".") {
-            let whole = String(full[..<dotIndex])
-            let fraction = String(full[dotIndex...])
-            return (whole, fraction)
-        }
-        return (full, "")
-    }
-
-    private var totalHeight: CGFloat { 252 }
-    private var pocketHeight: CGFloat { 142 }
+    private var pocketTopOffset: CGFloat { 54 }
+    private var totalHeight: CGFloat { 224 }
 
     var body: some View {
-        let outerShape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-
         ZStack(alignment: .bottom) {
-            // 1. Dark wallet rear shell
-            outerShape
+            // 1. Dark leather rear body
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
                 .fill(
                     LinearGradient(
-                        colors: [AppTheme.walletBodyTop, AppTheme.walletBodyBottom],
+                        colors: [AppTheme.leatherBackTop, AppTheme.leatherBackBottom],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 26, style: .continuous)
+                        .strokeBorder(Color.white.opacity(0.08), lineWidth: 1)
+                )
+                .frame(height: totalHeight - 28)
 
-            // Centered subtle "Wallet" / account title at the top of the dark shell
-            VStack {
-                Text(headerTitle)
-                    .font(.system(size: 15, weight: .semibold, design: .rounded))
-                    .foregroundStyle(Color.white.opacity(0.62))
-                    .padding(.top, 14)
-                Spacer()
-            }
-            .allowsHitTesting(false)
-
-            // 2. Pop-up fanned cards layer (extends behind frosted glass pocket so colors softly glow through)
+            // 2. Peeking bills & cards layer (clipped cleanly above wallet bottom)
             contentsLayer
-                .frame(height: totalHeight - 24)
+                .frame(height: totalHeight - 10)
+                .clipShape(
+                    UnevenRoundedRectangle(
+                        topLeadingRadius: 0,
+                        bottomLeadingRadius: 26,
+                        bottomTrailingRadius: 26,
+                        topTrailingRadius: 0,
+                        style: .continuous
+                    )
+                )
                 .allowsHitTesting(false)
 
-            // 3. Frosted translucent glass front pocket
-            frostedGlassPocket
-                .frame(height: pocketHeight)
-                .padding(.horizontal, 4)
-                .padding(.bottom, 4)
+            // 3. Stitched black leather front pocket
+            frontLeatherPocket
+                .frame(height: totalHeight - pocketTopOffset)
         }
         .frame(height: totalHeight)
-        .clipShape(outerShape)
-        .overlay(
-            outerShape
-                .strokeBorder(Color.white.opacity(0.14), lineWidth: 1)
-                .allowsHitTesting(false)
-        )
-        .padding(5)
-        .background(
-            RoundedRectangle(cornerRadius: 33, style: .continuous)
-                .fill(AppTheme.walletOuterHalo.opacity(0.14))
-        )
-        .shadow(color: Color.black.opacity(0.18), radius: 20, x: 0, y: 10)
+        .shadow(color: Color.black.opacity(0.24), radius: 18, x: 0, y: 10)
         .offset(y: cardVisible ? 0 : 28)
         .opacity(cardVisible ? 1 : 0)
         .task(id: "\(item.id)-\(isActive)-\(replayToken)-\(skipAnimations)") {
@@ -113,260 +94,285 @@ struct WalletCardView: View {
         }
     }
 
-    // MARK: - Pop-Up Fanned Cards Layer
+    // MARK: - Contents Layer
 
     @ViewBuilder
     private var contentsLayer: some View {
         switch item.contentsStyle {
-        case .total:
-            // Cash, Maya, and GCash cards fan and pop up in sequence on app open
-            ZStack(alignment: .top) {
-                // 1. Back card: Cash (blue peso-bill card, tilted left)
-                PesoBillCardView(tintStrength: 0.96, showsNumber: true, badgeText: "CASH")
-                    .frame(height: 156)
-                    .padding(.horizontal, 26)
-                    .offset(y: itemRevealed[0] ? 16 : 112)
-                    .rotationEffect(.degrees(itemRevealed[0] ? -6.5 : 0))
-                    .opacity(itemRevealed[0] ? 1 : 0)
-
-                // 2. Middle card: Maya Savings (emerald/mint card, tilted slightly right)
-                WalletAccountCardView(
-                    colors: [AppTheme.mayaCardBackTop, AppTheme.mayaCardFrontBottom],
-                    title: "MAYA",
-                    iconName: "building.columns.fill",
-                    showsChip: false
-                )
-                .frame(height: 156)
-                .padding(.horizontal, 18)
-                .offset(y: itemRevealed[1] ? 36 : 120)
-                .rotationEffect(.degrees(itemRevealed[1] ? 3.2 : 0))
-                .opacity(itemRevealed[1] ? 1 : 0)
-
-                // 3. Front card: GCash (electric blue card, level)
-                WalletAccountCardView(
-                    colors: [AppTheme.gcashCardBackTop, AppTheme.gcashCardFrontBottom],
-                    title: "GCASH",
-                    iconName: "iphone",
-                    showsChip: true
-                )
-                .frame(height: 156)
-                .padding(.horizontal, 12)
-                .offset(y: itemRevealed[2] ? 58 : 128)
-                .rotationEffect(.degrees(itemRevealed[2] ? -0.8 : 0))
-                .opacity(itemRevealed[2] ? 1 : 0)
-            }
-
         case .cash:
             ZStack(alignment: .top) {
-                PesoBillCardView(tintStrength: 0.78, showsNumber: false, badgeText: nil)
-                    .frame(height: 152)
+                PesoBillShapeView(tintStrength: 0.72, showsNumber: false)
+                    .frame(height: 112)
                     .padding(.horizontal, 26)
-                    .offset(y: itemRevealed[0] ? 18 : 112)
-                    .rotationEffect(.degrees(itemRevealed[0] ? -6.0 : 0))
+                    .offset(y: itemRevealed[0] ? 6 : 64)
+                    .rotationEffect(.degrees(itemRevealed[0] ? -5.0 : 0))
                     .opacity(itemRevealed[0] ? 1 : 0)
 
-                PesoBillCardView(tintStrength: 0.90, showsNumber: false, badgeText: nil)
-                    .frame(height: 152)
-                    .padding(.horizontal, 20)
-                    .offset(y: itemRevealed[1] ? 36 : 120)
-                    .rotationEffect(.degrees(itemRevealed[1] ? 3.0 : 0))
+                PesoBillShapeView(tintStrength: 0.86, showsNumber: false)
+                    .frame(height: 112)
+                    .padding(.horizontal, 22)
+                    .offset(y: itemRevealed[1] ? 14 : 68)
+                    .rotationEffect(.degrees(itemRevealed[1] ? 2.8 : 0))
                     .opacity(itemRevealed[1] ? 1 : 0)
 
-                PesoBillCardView(tintStrength: 1.0, showsNumber: true, badgeText: "CASH")
-                    .frame(height: 156)
-                    .padding(.horizontal, 14)
-                    .offset(y: itemRevealed[2] ? 54 : 128)
-                    .rotationEffect(.degrees(itemRevealed[2] ? -1.2 : 0))
+                PesoBillShapeView(tintStrength: 1.0, showsNumber: true)
+                    .frame(height: 114)
+                    .padding(.horizontal, 18)
+                    .offset(y: itemRevealed[2] ? 22 : 72)
+                    .rotationEffect(.degrees(itemRevealed[2] ? -1.5 : 0))
                     .opacity(itemRevealed[2] ? 1 : 0)
             }
 
         case .gcash:
             ZStack(alignment: .top) {
-                WalletAccountCardView(
+                GenericPaymentCardView(
                     colors: [AppTheme.gcashCardBackTop, AppTheme.gcashCardBackBottom],
-                    title: "WALLET",
-                    iconName: "iphone",
+                    tagLabel: "WALLET",
                     showsChip: false
                 )
-                .frame(height: 154)
-                .padding(.horizontal, 24)
-                .offset(y: itemRevealed[0] ? 26 : 114)
-                .rotationEffect(.degrees(itemRevealed[0] ? -4.5 : 0))
+                .frame(height: 112)
+                .padding(.horizontal, 26)
+                .offset(y: itemRevealed[0] ? 10 : 66)
+                .rotationEffect(.degrees(itemRevealed[0] ? -4.2 : 0))
                 .opacity(itemRevealed[0] ? 1 : 0)
 
-                WalletAccountCardView(
+                GenericPaymentCardView(
                     colors: [AppTheme.gcashCardFrontTop, AppTheme.gcashCardFrontBottom],
-                    title: "GCASH",
-                    iconName: "iphone",
+                    tagLabel: "E-WALLET",
                     showsChip: true
                 )
-                .frame(height: 156)
-                .padding(.horizontal, 14)
-                .offset(y: itemRevealed[1] ? 52 : 126)
-                .rotationEffect(.degrees(itemRevealed[1] ? 1.8 : 0))
+                .frame(height: 114)
+                .padding(.horizontal, 18)
+                .offset(y: itemRevealed[1] ? 22 : 72)
+                .rotationEffect(.degrees(itemRevealed[1] ? 2.4 : 0))
                 .opacity(itemRevealed[1] ? 1 : 0)
             }
 
         case .mayaSavings:
             ZStack(alignment: .top) {
-                WalletAccountCardView(
+                GenericPaymentCardView(
                     colors: [AppTheme.mayaCardBackTop, AppTheme.mayaCardBackBottom],
-                    title: "VAULT",
-                    iconName: "building.columns.fill",
+                    tagLabel: "VAULT",
                     showsChip: false
                 )
-                .frame(height: 154)
-                .padding(.horizontal, 24)
-                .offset(y: itemRevealed[0] ? 26 : 114)
-                .rotationEffect(.degrees(itemRevealed[0] ? -4.5 : 0))
+                .frame(height: 112)
+                .padding(.horizontal, 26)
+                .offset(y: itemRevealed[0] ? 10 : 66)
+                .rotationEffect(.degrees(itemRevealed[0] ? -4.0 : 0))
                 .opacity(itemRevealed[0] ? 1 : 0)
 
-                WalletAccountCardView(
+                GenericPaymentCardView(
                     colors: [AppTheme.mayaCardFrontTop, AppTheme.mayaCardFrontBottom],
-                    title: "MAYA",
-                    iconName: "building.columns.fill",
+                    tagLabel: "SAVINGS",
                     showsChip: true
                 )
-                .frame(height: 156)
-                .padding(.horizontal, 14)
-                .offset(y: itemRevealed[1] ? 52 : 126)
-                .rotationEffect(.degrees(itemRevealed[1] ? 1.8 : 0))
+                .frame(height: 114)
+                .padding(.horizontal, 18)
+                .offset(y: itemRevealed[1] ? 22 : 72)
+                .rotationEffect(.degrees(itemRevealed[1] ? 2.4 : 0))
                 .opacity(itemRevealed[1] ? 1 : 0)
+            }
+
+        case .total:
+            ZStack(alignment: .top) {
+                PesoBillShapeView(tintStrength: 0.96, showsNumber: true)
+                    .frame(height: 112)
+                    .padding(.horizontal, 24)
+                    .offset(y: itemRevealed[0] ? 8 : 66)
+                    .rotationEffect(.degrees(itemRevealed[0] ? -5.0 : 0))
+                    .opacity(itemRevealed[0] ? 1 : 0)
+
+                GenericPaymentCardView(
+                    colors: [AppTheme.mayaCardBackBottom, AppTheme.mayaCardFrontBottom],
+                    tagLabel: "SAVINGS",
+                    showsChip: false
+                )
+                .frame(height: 112)
+                .padding(.horizontal, 22)
+                .offset(y: itemRevealed[1] ? 16 : 70)
+                .rotationEffect(.degrees(itemRevealed[1] ? 0.5 : 0))
+                .opacity(itemRevealed[1] ? 1 : 0)
+
+                GenericPaymentCardView(
+                    colors: [AppTheme.gcashCardFrontTop, AppTheme.gcashCardFrontBottom],
+                    tagLabel: "WALLET",
+                    showsChip: true
+                )
+                .frame(height: 114)
+                .padding(.horizontal, 18)
+                .offset(y: itemRevealed[2] ? 24 : 74)
+                .rotationEffect(.degrees(itemRevealed[2] ? 3.8 : 0))
+                .opacity(itemRevealed[2] ? 1 : 0)
             }
 
         case .custom(let colorHex):
             let base = AppTheme.color(forHex: colorHex)
             ZStack(alignment: .top) {
-                WalletAccountCardView(
+                GenericPaymentCardView(
                     colors: [base.opacity(0.82), base],
-                    title: "ACCOUNT",
-                    iconName: item.iconName,
+                    tagLabel: "ACCOUNT",
                     showsChip: false
                 )
-                .frame(height: 154)
-                .padding(.horizontal, 24)
-                .offset(y: itemRevealed[0] ? 26 : 114)
-                .rotationEffect(.degrees(itemRevealed[0] ? -4.5 : 0))
+                .frame(height: 112)
+                .padding(.horizontal, 26)
+                .offset(y: itemRevealed[0] ? 10 : 66)
+                .rotationEffect(.degrees(itemRevealed[0] ? -4.0 : 0))
                 .opacity(itemRevealed[0] ? 1 : 0)
 
-                WalletAccountCardView(
+                GenericPaymentCardView(
                     colors: [base, base.opacity(0.75)],
-                    title: item.name.uppercased(),
-                    iconName: item.iconName,
+                    tagLabel: "WALLET",
                     showsChip: true
                 )
-                .frame(height: 156)
-                .padding(.horizontal, 14)
-                .offset(y: itemRevealed[1] ? 52 : 126)
-                .rotationEffect(.degrees(itemRevealed[1] ? 1.8 : 0))
+                .frame(height: 114)
+                .padding(.horizontal, 18)
+                .offset(y: itemRevealed[1] ? 22 : 72)
+                .rotationEffect(.degrees(itemRevealed[1] ? 2.4 : 0))
                 .opacity(itemRevealed[1] ? 1 : 0)
             }
         }
     }
 
-    // MARK: - Frosted Translucent Glass Pocket
+    // MARK: - Stitched Black Leather Pocket
 
-    private var frostedGlassPocket: some View {
-        let pocketShape = RoundedRectangle(cornerRadius: 24, style: .continuous)
+    private var frontLeatherPocket: some View {
+        let pocketShape = StitchedLeatherPocketShape(cornerRadius: 26, dipDepth: 28)
+        let stitchedShape = pocketShape.inset(by: 9)
 
         return ZStack {
-            // Frosted glass blur lets the colorful cards glow softly behind it
-            pocketShape
-                .fill(.ultraThinMaterial)
-
-            // Smoky dark glass tint for strong white-text legibility
-            pocketShape
-                .fill(AppTheme.walletPocketSmokyTint.opacity(0.50))
-
-            // Soft top specular glass sheen + subtle bottom depth vignette
+            // Base matte leather gradient
             pocketShape
                 .fill(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.22),
-                            Color.white.opacity(0.04),
-                            Color.black.opacity(0.24)
+                            AppTheme.leatherFrontTop,
+                            AppTheme.leatherFrontMid,
+                            AppTheme.leatherFrontBottom
                         ],
-                        startPoint: .top,
-                        endPoint: .bottom
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
                     )
                 )
 
-            // Crisp frosted glass rim highlight
+            // Subtle tactile leather highlight & sheen
             pocketShape
-                .strokeBorder(
+                .fill(
+                    RadialGradient(
+                        colors: [
+                            Color.white.opacity(0.08),
+                            Color.clear
+                        ],
+                        center: .topLeading,
+                        startRadius: 10,
+                        endRadius: 220
+                    )
+                )
+
+            // Lightweight deterministic leather micro-grain overlay
+            LeatherGrainOverlay()
+                .clipShape(pocketShape)
+                .allowsHitTesting(false)
+
+            // Outer beveled edge rim highlight
+            pocketShape
+                .stroke(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(0.48),
                             Color.white.opacity(0.16),
-                            Color.white.opacity(0.08)
+                            Color.white.opacity(0.04)
                         ],
                         startPoint: .top,
                         endPoint: .bottom
                     ),
-                    lineWidth: 1.1
+                    lineWidth: 1
                 )
 
-            // Centered Total Balance display (matching reference)
-            VStack(spacing: 5) {
-                Text(item.totalLabel)
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .foregroundStyle(Color.white.opacity(0.78))
+            // Recessed stitch groove
+            stitchedShape
+                .stroke(
+                    Color.black.opacity(0.62),
+                    style: StrokeStyle(lineWidth: 2.0, lineCap: .round, dash: [5.5, 5.5])
+                )
+                .offset(y: 1)
 
-                if isBalanceHidden {
-                    Text(CurrencyFormatter.masked())
-                        .font(.system(size: 32, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.65)
-                        .contentTransition(.numericText())
-                } else {
-                    let parts = formattedAmountParts
-                    HStack(alignment: .firstTextBaseline, spacing: 0) {
-                        Text(parts.whole)
-                            .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+            // Dashed leather stitching thread
+            stitchedShape
+                .stroke(
+                    Color.white.opacity(0.28),
+                    style: StrokeStyle(lineWidth: 1.35, lineCap: .round, dash: [5.5, 5.5])
+                )
+
+            // Pocket text & eye toggle
+            VStack(alignment: .leading, spacing: 0) {
+                // Top row: icon + account name (left), amount (right)
+                HStack(alignment: .center, spacing: 8) {
+                    HStack(spacing: 7) {
+                        Image(systemName: item.iconName)
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(.white.opacity(0.92))
+
+                        Text(item.name)
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(.white)
-
-                        if !parts.fraction.isEmpty {
-                            Text(parts.fraction)
-                                .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
-                                .foregroundStyle(Color.white.opacity(0.60))
-                        }
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
                     }
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.58)
-                    .contentTransition(.numericText())
-                }
-            }
-            .padding(.horizontal, 28)
 
-            // Eye toggle tucked cleanly in the top-right corner of the frosted pocket
-            VStack {
-                HStack {
-                    Spacer()
-                    Button {
-                        Haptics.impactLight()
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            isBalanceHidden.toggle()
-                        }
-                    } label: {
-                        Image(systemName: isBalanceHidden ? "eye.slash.fill" : "eye.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                            .foregroundStyle(.white.opacity(0.88))
-                            .frame(width: 30, height: 30)
-                            .background(Circle().fill(Color.white.opacity(0.16)))
-                    }
-                    .buttonStyle(ScalePressButtonStyle(pressedScale: 0.9))
-                    .accessibilityLabel(isBalanceHidden ? "Show balance" : "Hide balance")
+                    Spacer(minLength: 10)
+
+                    Text(formattedAmount)
+                        .font(.system(size: 14, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.92))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .contentTransition(.numericText())
                 }
-                Spacer()
+                .padding(.top, 20)
+
+                Spacer(minLength: 10)
+
+                // Bottom-left: small "Total X" label + large balance + eye toggle
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(item.totalLabel)
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(Color.white.opacity(0.58))
+
+                    HStack(alignment: .center, spacing: 10) {
+                        Text(formattedAmount)
+                            .font(.system(size: 27, weight: .bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.62)
+                            .contentTransition(.numericText())
+
+                        Button {
+                            Haptics.impactLight()
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                isBalanceHidden.toggle()
+                            }
+                        } label: {
+                            Image(systemName: isBalanceHidden ? "eye.slash.fill" : "eye.fill")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(.white.opacity(0.9))
+                                .frame(width: 30, height: 30)
+                                .background(
+                                    Circle()
+                                        .fill(Color.white.opacity(0.14))
+                                )
+                        }
+                        .buttonStyle(ScalePressButtonStyle(pressedScale: 0.9))
+                        .accessibilityLabel(isBalanceHidden ? "Show balance" : "Hide balance")
+
+                        Spacer(minLength: 0)
+                    }
+                }
+                .padding(.bottom, 20)
             }
-            .padding(12)
+            .padding(.horizontal, 22)
         }
-        .shadow(color: Color.black.opacity(0.28), radius: 14, x: 0, y: -4)
     }
 
-    // MARK: - Open & Swipe Pop-Up Animation Sequence
+    // MARK: - Open & Swipe Animation Sequence
 
     @MainActor
     private func runAnimationSequence() async {
@@ -379,24 +385,23 @@ struct WalletCardView: View {
         }
 
         if !hasCompletedOpenAnimation && isInitialLaunch && isActive {
-            // Full app-open sequence: wallet rises, Cash -> Maya -> GCash cards pop up one by one, balance counts up
             cardVisible = false
             itemRevealed = [false, false, false]
             displayedBalance = .zero
 
-            withAnimation(.spring(response: 0.46, dampingFraction: 0.80)) {
+            withAnimation(.spring(response: 0.48, dampingFraction: 0.80)) {
                 cardVisible = true
             }
 
-            try? await Task.sleep(nanoseconds: 140_000_000)
+            try? await Task.sleep(nanoseconds: 150_000_000)
             guard !Task.isCancelled else { return }
 
             for index in 0..<3 {
-                withAnimation(.spring(response: 0.50, dampingFraction: 0.68)) {
+                withAnimation(.spring(response: 0.46, dampingFraction: 0.74)) {
                     itemRevealed[index] = true
                 }
                 if index < 2 {
-                    try? await Task.sleep(nanoseconds: 90_000_000)
+                    try? await Task.sleep(nanoseconds: 80_000_000)
                     guard !Task.isCancelled else { return }
                 }
             }
@@ -404,21 +409,20 @@ struct WalletCardView: View {
             await countUpBalance(to: item.balance)
             hasCompletedOpenAnimation = true
         } else if isActive {
-            // Crisp swipe pop-up replay for this wallet's cards
             cardVisible = true
             displayedBalance = item.balance
             itemRevealed = [false, false, false]
             hasCompletedOpenAnimation = true
 
-            try? await Task.sleep(nanoseconds: 35_000_000)
+            try? await Task.sleep(nanoseconds: 40_000_000)
             guard !Task.isCancelled else { return }
 
             for index in 0..<3 {
-                withAnimation(.spring(response: 0.38, dampingFraction: 0.72)) {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
                     itemRevealed[index] = true
                 }
                 if index < 2 {
-                    try? await Task.sleep(nanoseconds: 65_000_000)
+                    try? await Task.sleep(nanoseconds: 55_000_000)
                     guard !Task.isCancelled else { return }
                 }
             }
@@ -459,15 +463,119 @@ struct WalletCardView: View {
     }
 }
 
-// MARK: - Drawn Blue Peso-Style Cash Card (No Portraits, No Brand Logos)
+// MARK: - Stitched Leather Pocket Shape
 
-private struct PesoBillCardView: View {
+struct StitchedLeatherPocketShape: InsettableShape {
+    var cornerRadius: CGFloat = 26
+    var dipDepth: CGFloat = 28
+    var insetAmount: CGFloat = 0
+
+    func inset(by amount: CGFloat) -> StitchedLeatherPocketShape {
+        var copy = self
+        copy.insetAmount += amount
+        return copy
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let insetRect = rect.insetBy(dx: insetAmount, dy: insetAmount)
+        let w = insetRect.width
+        let h = insetRect.height
+        guard w > 10, h > 10 else { return Path() }
+
+        let minX = insetRect.minX
+        let maxX = insetRect.maxX
+        let minY = insetRect.minY
+        let maxY = insetRect.maxY
+
+        let r = min(max(4, cornerRadius - insetAmount), min(w * 0.25, h * 0.45))
+        let topCornerR = min(r, 22)
+        let shoulderStart = minX + w * 0.28
+        let shoulderEnd = minX + w * 0.72
+        let centerX = insetRect.midX
+        let dipY = minY + min(dipDepth, h * 0.35)
+
+        var path = Path()
+        path.move(to: CGPoint(x: minX + topCornerR, y: minY))
+        path.addLine(to: CGPoint(x: shoulderStart, y: minY))
+
+        path.addCurve(
+            to: CGPoint(x: centerX, y: dipY),
+            control1: CGPoint(x: shoulderStart + w * 0.09, y: minY),
+            control2: CGPoint(x: centerX - w * 0.11, y: dipY)
+        )
+
+        path.addCurve(
+            to: CGPoint(x: shoulderEnd, y: minY),
+            control1: CGPoint(x: centerX + w * 0.11, y: dipY),
+            control2: CGPoint(x: shoulderEnd - w * 0.09, y: minY)
+        )
+
+        path.addLine(to: CGPoint(x: maxX - topCornerR, y: minY))
+        path.addQuadCurve(
+            to: CGPoint(x: maxX, y: minY + topCornerR),
+            control: CGPoint(x: maxX, y: minY)
+        )
+
+        path.addLine(to: CGPoint(x: maxX, y: maxY - r))
+        path.addQuadCurve(
+            to: CGPoint(x: maxX - r, y: maxY),
+            control: CGPoint(x: maxX, y: maxY)
+        )
+
+        path.addLine(to: CGPoint(x: minX + r, y: maxY))
+        path.addQuadCurve(
+            to: CGPoint(x: minX, y: maxY - r),
+            control: CGPoint(x: minX, y: maxY)
+        )
+
+        path.addLine(to: CGPoint(x: minX, y: minY + topCornerR))
+        path.addQuadCurve(
+            to: CGPoint(x: minX + topCornerR, y: minY),
+            control: CGPoint(x: minX, y: minY)
+        )
+
+        path.closeSubpath()
+        return path
+    }
+}
+
+// MARK: - Lightweight Leather Micro-Grain Overlay
+
+private struct LeatherGrainOverlay: View {
+    var body: some View {
+        Canvas { context, size in
+            let columns = 18
+            let rows = 8
+            guard size.width > 0, size.height > 0 else { return }
+            let cellW = size.width / CGFloat(columns)
+            let cellH = size.height / CGFloat(rows)
+
+            for row in 0..<rows {
+                for col in 0..<columns {
+                    let seed = (row * 31 + col * 17) % 13
+                    let dx = CGFloat(seed % 5) * 1.4
+                    let dy = CGFloat((seed / 3) % 4) * 1.3
+                    let x = CGFloat(col) * cellW + dx
+                    let y = CGFloat(row) * cellH + dy
+                    let dotSize: CGFloat = seed % 2 == 0 ? 1.8 : 1.2
+                    let opacity: Double = seed % 3 == 0 ? 0.045 : 0.025
+
+                    let rect = CGRect(x: x, y: y, width: dotSize, height: dotSize)
+                    context.fill(Path(ellipseIn: rect), with: .color(.white.opacity(opacity)))
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Drawn Blue Peso-Style Bill (No Portraits, No Brand Logos)
+
+private struct PesoBillShapeView: View {
     let tintStrength: Double
     let showsNumber: Bool
-    let badgeText: String?
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
         ZStack {
             shape
@@ -488,67 +596,63 @@ private struct PesoBillCardView: View {
                 let h = geo.size.height
 
                 ZStack {
-                    ForEach(0..<3, id: \.self) { ring in
-                        let diameter = CGFloat(44 + ring * 22)
+                    ForEach(0..<4, id: \.self) { ring in
+                        let diameter = CGFloat(42 + ring * 20)
                         Circle()
-                            .stroke(Color.white.opacity(0.26 - Double(ring) * 0.05), lineWidth: 1)
+                            .stroke(Color.white.opacity(0.24 - Double(ring) * 0.04), lineWidth: 1)
                             .frame(width: diameter, height: diameter)
-                            .position(x: w * 0.72, y: h * 0.36)
+                            .position(x: w * 0.64, y: h * 0.48)
                     }
 
                     Image(systemName: "sun.max.fill")
-                        .font(.system(size: 24, weight: .light))
-                        .foregroundStyle(AppTheme.billSun.opacity(0.58))
-                        .position(x: w * 0.72, y: h * 0.34)
+                        .font(.system(size: 26, weight: .light))
+                        .foregroundStyle(AppTheme.billSun.opacity(0.55))
+                        .position(x: w * 0.64, y: h * 0.44)
+
+                    Rectangle()
+                        .fill(Color.white.opacity(0.14))
+                        .frame(width: 24, height: h * 1.8)
+                        .rotationEffect(.degrees(18))
+                        .position(x: w * 0.46, y: h * 0.5)
                 }
             }
             .clipShape(shape)
 
             if showsNumber {
-                HStack(alignment: .center) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "banknote.fill")
-                            .font(.system(size: 14, weight: .bold))
-                            .foregroundStyle(AppTheme.billInk.opacity(0.82))
-                        Text("1000")
-                            .font(.system(size: 20, weight: .heavy, design: .rounded).monospacedDigit())
-                            .foregroundStyle(AppTheme.billInk.opacity(0.88))
-                    }
+                HStack(alignment: .top) {
+                    Text("1000")
+                        .font(.system(size: 28, weight: .heavy, design: .rounded).monospacedDigit())
+                        .foregroundStyle(AppTheme.billInk.opacity(0.88))
+                        .padding(.leading, 16)
+                        .padding(.top, 10)
 
                     Spacer()
 
-                    if let badgeText {
-                        Text(badgeText)
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                            .tracking(1.0)
-                            .foregroundStyle(AppTheme.billInk.opacity(0.85))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Capsule().fill(Color.white.opacity(0.55)))
-                    }
+                    Text("₱")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(AppTheme.billInk.opacity(0.55))
+                        .padding(.trailing, 16)
+                        .padding(.top, 12)
                 }
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             }
 
             shape
-                .strokeBorder(Color.white.opacity(0.75), lineWidth: 1.2)
+                .strokeBorder(Color.white.opacity(0.68), lineWidth: 1)
         }
-        .shadow(color: Color.black.opacity(0.22), radius: 8, x: 0, y: 3)
+        .shadow(color: Color.black.opacity(0.18), radius: 5, x: 0, y: 2)
     }
 }
 
-// MARK: - Drawn Generic Account Card (No Brand Logos)
+// MARK: - Drawn Generic E-Wallet / Savings Card (No Brand Logos)
 
-private struct WalletAccountCardView: View {
+private struct GenericPaymentCardView: View {
     let colors: [Color]
-    let title: String
-    let iconName: String
+    let tagLabel: String
     let showsChip: Bool
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
 
         ZStack {
             shape
@@ -560,44 +664,40 @@ private struct WalletAccountCardView: View {
                     )
                 )
 
-            // Soft luminous highlight orb on the card
             GeometryReader { geo in
                 Circle()
-                    .fill(Color.white.opacity(0.22))
-                    .frame(width: geo.size.width * 0.72, height: geo.size.width * 0.72)
-                    .blur(radius: 16)
-                    .position(x: geo.size.width * 0.82, y: geo.size.height * 0.14)
+                    .fill(Color.white.opacity(0.14))
+                    .frame(width: geo.size.width * 0.65, height: geo.size.width * 0.65)
+                    .position(x: geo.size.width * 0.85, y: geo.size.height * 0.12)
             }
             .clipShape(shape)
 
             VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .center, spacing: 8) {
-                    HStack(spacing: 6) {
-                        Image(systemName: iconName)
-                            .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(.white)
-                        Text(title)
-                            .font(.system(size: 12, weight: .heavy, design: .rounded))
-                            .tracking(0.8)
-                            .foregroundStyle(.white)
+                HStack(alignment: .center) {
+                    if showsChip {
+                        GenericEMVChipView()
                     }
 
                     Spacer()
 
-                    if showsChip {
-                        GenericEMVChipView()
-                    }
+                    Text(tagLabel)
+                        .font(.system(size: 10, weight: .bold))
+                        .tracking(1.0)
+                        .foregroundStyle(.white.opacity(0.82))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(Capsule().fill(Color.white.opacity(0.16)))
                 }
 
                 Spacer()
             }
             .padding(.horizontal, 16)
-            .padding(.top, 12)
+            .padding(.top, 14)
 
             shape
-                .strokeBorder(Color.white.opacity(0.65), lineWidth: 1.2)
+                .strokeBorder(Color.white.opacity(0.42), lineWidth: 1)
         }
-        .shadow(color: Color.black.opacity(0.22), radius: 8, x: 0, y: 3)
+        .shadow(color: Color.black.opacity(0.20), radius: 5, x: 0, y: 2)
     }
 }
 
@@ -616,33 +716,33 @@ private struct GenericEMVChipView: View {
                 )
 
             Path { path in
-                path.move(to: CGPoint(x: 10, y: 0))
-                path.addLine(to: CGPoint(x: 10, y: 20))
-                path.move(to: CGPoint(x: 20, y: 0))
-                path.addLine(to: CGPoint(x: 20, y: 20))
-                path.move(to: CGPoint(x: 0, y: 10))
-                path.addLine(to: CGPoint(x: 30, y: 10))
+                path.move(to: CGPoint(x: 11, y: 0))
+                path.addLine(to: CGPoint(x: 11, y: 22))
+                path.move(to: CGPoint(x: 21, y: 0))
+                path.addLine(to: CGPoint(x: 21, y: 22))
+                path.move(to: CGPoint(x: 0, y: 11))
+                path.addLine(to: CGPoint(x: 32, y: 11))
             }
             .stroke(Color.black.opacity(0.25), lineWidth: 0.8)
 
             chipShape
                 .strokeBorder(Color.white.opacity(0.55), lineWidth: 0.7)
         }
-        .frame(width: 30, height: 20)
+        .frame(width: 32, height: 22)
     }
 }
 
-#Preview("Frosted Glass Total Wallet") {
+#Preview("Cash Leather Wallet") {
     ZStack {
         GlassBackground()
         WalletCardView(
             item: WalletCardItem(
-                id: "total",
-                name: "Total",
-                totalLabel: "Total Balance",
-                iconName: "wallet.pass.fill",
-                balance: CurrencyFormatter.decimal(from: "4850.28"),
-                contentsStyle: .total
+                id: "cash",
+                name: "Cash",
+                totalLabel: "Total Cash",
+                iconName: "banknote.fill",
+                balance: CurrencyFormatter.decimal(from: "4254.50"),
+                contentsStyle: .cash
             ),
             isActive: true,
             isInitialLaunch: true,
