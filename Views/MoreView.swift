@@ -209,12 +209,12 @@ struct MoreView: View {
                 HStack(spacing: 12) {
                     ZStack {
                         Circle()
-                            .fill(AppTheme.iconChipBackground)
+                            .fill(AppTheme.payLaterAccent.opacity(0.14))
                             .frame(width: 44, height: 44)
 
                         Image(systemName: notificationsEnabled ? "bell.badge.fill" : "bell.fill")
                             .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(AppTheme.iconForeground)
+                            .foregroundStyle(AppTheme.payLaterAccent)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -258,12 +258,12 @@ struct MoreView: View {
                 HStack(spacing: 12) {
                     ZStack {
                         Circle()
-                            .fill(AppTheme.iconChipBackground)
+                            .fill(AppTheme.accent.opacity(0.13))
                             .frame(width: 44, height: 44)
 
                         Image(systemName: "externaldrive.fill")
                             .font(.system(size: 18, weight: .semibold))
-                            .foregroundStyle(AppTheme.iconForeground)
+                            .foregroundStyle(AppTheme.accent)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -297,7 +297,7 @@ struct MoreView: View {
                         subtitle: "Transactions & accounts spreadsheets (.csv)",
                         systemName: "tablecells.fill",
                         trailingIcon: "square.and.arrow.up",
-                        tint: AppTheme.darkSurface,
+                        tint: AppTheme.accent,
                         isEnabled: hasAnyData
                     ) {
                         handleCSVExport()
@@ -319,7 +319,7 @@ struct MoreView: View {
                         subtitle: "Merge records from a PaTrack JSON file",
                         systemName: "square.and.arrow.down.fill",
                         trailingIcon: "folder",
-                        tint: AppTheme.darkSurface,
+                        tint: AppTheme.success,
                         isEnabled: !isImporting
                     ) {
                         isShowingFileImporter = true
@@ -366,7 +366,7 @@ struct MoreView: View {
         HStack(alignment: .top, spacing: 10) {
             Image(systemName: "tray.fill")
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(AppTheme.iconForeground)
+                .foregroundStyle(AppTheme.accent)
                 .padding(.top, 2)
 
             VStack(alignment: .leading, spacing: 3) {
@@ -383,11 +383,7 @@ struct MoreView: View {
         .padding(12)
         .background(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(AppTheme.cardBackground)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .strokeBorder(AppTheme.hairline, lineWidth: 1)
-                )
+                .fill(AppTheme.accent.opacity(0.08))
         )
     }
 
@@ -431,16 +427,12 @@ struct MoreView: View {
 
                 Image(systemName: trailingIcon)
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(isEnabled ? AppTheme.textSecondary : AppTheme.textTertiary)
+                    .foregroundStyle(isEnabled ? AppTheme.accent : AppTheme.textTertiary)
             }
             .padding(12)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(AppTheme.cardBackground)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(AppTheme.hairline, lineWidth: 0.9)
-                    )
+                    .fill(Color.white.opacity(0.65))
             )
         }
         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.97))
@@ -452,7 +444,7 @@ struct MoreView: View {
         HStack(spacing: 8) {
             Image(systemName: lastExportDate == nil ? "clock" : "checkmark.circle.fill")
                 .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(lastExportDate == nil ? AppTheme.textTertiary : AppTheme.iconForeground)
+                .foregroundStyle(lastExportDate == nil ? AppTheme.textTertiary : AppTheme.success)
 
             if let date = lastExportDate {
                 Text("Last exported \(date.formatted(date: .abbreviated, time: .shortened))")
@@ -474,12 +466,12 @@ struct MoreView: View {
         HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(AppTheme.iconChipBackground)
+                    .fill(AppTheme.success.opacity(0.13))
                     .frame(width: 44, height: 44)
 
                 Image(systemName: "bolt.circle.fill")
                     .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(AppTheme.iconForeground)
+                    .foregroundStyle(AppTheme.success)
             }
 
             VStack(alignment: .leading, spacing: 3) {

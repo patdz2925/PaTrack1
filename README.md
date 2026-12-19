@@ -68,26 +68,17 @@ From the **More** tab:
 - **Export JSON** creates `PaTrack-backup-YYYY-MM-DD.json` containing a schema `version`, `exportedAt` timestamp, accounts (including `isCreditLine`, `creditLimit`, and `dueDay`), transactions, debts with repayments, and installments (including `paidWithPayLater`, `payLaterAccountUUID`, `monthlyFee`, `flatMonthlyRate`, and `monthlyPaymentTotal`) with all `Decimal` values serialized as strings to avoid precision loss. Older backups without the new fields import cleanly with default `0` values.
 - **Import JSON backup** opens the iOS file picker (`.fileImporter`), validates the backup file, asks for confirmation, and **merges** records by UUID (skipping duplicates and never deleting existing data), then displays a summary of imported and skipped records.
 
-## Theme (Minimal Monochrome)
+## Theme
 
-All UI colors come from a single source of truth in [`Utilities/AppTheme.swift`](Utilities/AppTheme.swift) (plus [`Utilities/RecapTheme.swift`](Utilities/RecapTheme.swift) for the dark Recap story and share card) — no raw color literals appear in `Views/`, `Components/`, `Utilities/`, or `Intents/`:
+All colors come from two single-source-of-truth token files — no raw color literals appear anywhere in `Views/`, `Components/`, `Utilities/`, or `Intents/`:
 
-| Token | Value | Usage |
-|---|---|---|
-| `AppTheme.background` | `#F2F2F4` | Screen canvas (with faint cool-white gradient and `< 8%` blue top glow) |
-| `AppTheme.cardBackground` | `#FFFFFF` | White & frosted white cards with `AppTheme.hairline` borders |
-| `AppTheme.ink` / `textPrimary` | `#1C1C1E` | Primary text, expense amounts (`-₱…`), monochrome icons, primary buttons |
-| `AppTheme.black` | `#0E0E0E` | Floating dark tab bar, Recap dark canvas |
-| `AppTheme.textSecondary` | `#636366` | Accessible secondary text (`≥ 5.2:1` contrast) and transfer amounts |
-| `AppTheme.textTertiary` | `#8E8E93` | Muted hints, secondary chart labels, leather wallet stitching |
-| `AppTheme.hairline` | `#E5E5EA` | Card/chip borders, neutral circular icon backgrounds, Paid/Settled chips |
-| `AppTheme.accent` | `#4C9BFF` | Minimal blue accent (logo dot): selected states, primary links, chart line + faint fill, progress bars, top category bar, income amounts (`+₱…`) |
-| `AppTheme.danger` | `#DC2626` | Destructive actions, Overdue outlines/text, and over-credit-limit warnings only |
+- **App Theme ([`Utilities/AppTheme.swift`](Utilities/AppTheme.swift)) — Colorful Glass**: Light gray `#F2F2F4` background with soft static pastel blobs (blue, mint, purple, peach at 16–20% opacity) behind frosted white cards, dark `#1C1C1E` surfaces & floating tab bar, accent blue `#2F7DE1` (charts, transfers, links), green `#16A34A` (income, Paid/Settled), red `#E53935` (expenses, Overdue, destructive/limit warnings), amber `#D97706` (Due soon & informational notices), purple `#8B5CF6` (TikTok PayLater), and per-category / per-account tinted icon circles across lists, pickers, chips, and analytics bars.
+- **Recap Theme ([`Utilities/RecapTheme.swift`](Utilities/RecapTheme.swift)) — Minimal Monochrome**: The **PaTrack Recap** story slides, 1080×1920 share card, Home recap-ready banner, and More Recaps entry stay in a restrained dark monochrome palette (`#0E0E0E` black, white, grays, grayscale heatmaps, and a single `#4C9BFF` blue accent).
 
 ## Visual Design: Leather Wallets & Glassmorphism
 
-- **Stitched Leather Wallet Hero Carousel** (`Components/WalletCardView.swift`, `Components/WalletCarouselView.swift`): Drawn entirely with SwiftUI shapes and gradients (zero embedded images, zero portraits, zero brand logos). Black stitched leather pocket with gray stitching, light blue-gray `1000` peso-style bills for Cash, and monochrome gray/white cards for e-wallets and savings. Plays a staggered open animation and `Decimal` count-up on launch, replays a shorter animation on swipe, and respects `accessibilityReduceMotion` and `-noAnimation`.
-- **Glassmorphism System** (`Components/GlassStyle.swift`): Neutral `GlassBackground` (soft gray `#F2F2F4` with faint cool-white gradient and a single `< 8%` blue top glow) so scrolling stays smooth; reusable `glassCard()` modifier (using `.glassEffect` on iOS 26+ behind `#if compiler(>=6.2)` and `#available(iOS 26.0, *)`, with `.ultraThinMaterial` and hairline `#E5E5EA` border fallback on iOS 18–25); dark floating pill tab bar with white selected badge; higher-opacity (`70%` white) frosted cards on transaction rows, Utang, and Installment cards; and clean solid white surfaces for text-heavy notes and keypad amount displays.
+- **Stitched Leather Wallet Hero Carousel** (`Components/WalletCardView.swift`, `Components/WalletCarouselView.swift`): Drawn entirely with SwiftUI shapes and gradients (zero embedded images, zero portraits, zero brand logos). Black stitched leather pocket with blue `1000` peso-style bills for Cash, blue cards for GCash, green cards for Maya Savings, and a mixed stack for Total. Plays a staggered open animation and `Decimal` count-up on launch, replays a shorter animation on swipe, and respects `accessibilityReduceMotion` and `-noAnimation`.
+- **Glassmorphism System** (`Components/GlassStyle.swift`): Static `GlassBackground` with four soft pastel blobs (blue, mint, purple, peach) over `#F2F2F4` so scrolling stays smooth; reusable `glassCard()` modifier (using `.glassEffect` on iOS 26+ behind `#if compiler(>=6.2)` and `#available(iOS 26.0, *)`, with `.ultraThinMaterial` and gradient border fallback on iOS 18–25); dark glass floating pill tab bar; higher-opacity (`70%` white) frosted cards on transaction rows, Utang, and Installment cards; and clean solid white surfaces for text-heavy notes and keypad amount displays.
 
 ## App Icon & Polish
 

@@ -230,7 +230,7 @@ struct AddTransactionSheet: View {
                 .padding(.vertical, 10)
                 .background(
                     Capsule()
-                        .fill(isSelected ? AppTheme.accent : Color.clear)
+                        .fill(isSelected ? AppTheme.darkSurface : Color.clear)
                 )
         }
         .buttonStyle(.plain)
@@ -285,6 +285,7 @@ struct AddTransactionSheet: View {
                         categoryChip(
                             title: category.displayName,
                             iconName: category.iconName,
+                            tint: AppTheme.categoryColor(category),
                             isSelected: selectedExpenseCategory == category
                         ) {
                             Haptics.selection()
@@ -298,6 +299,7 @@ struct AddTransactionSheet: View {
                         categoryChip(
                             title: category.displayName,
                             iconName: category.iconName,
+                            tint: AppTheme.incomeCategoryColor(category),
                             isSelected: selectedIncomeCategory == category
                         ) {
                             Haptics.selection()
@@ -312,6 +314,7 @@ struct AddTransactionSheet: View {
     private func categoryChip(
         title: String,
         iconName: String,
+        tint: Color,
         isSelected: Bool,
         action: @escaping () -> Void
     ) -> some View {
@@ -319,7 +322,7 @@ struct AddTransactionSheet: View {
             HStack(spacing: 6) {
                 Image(systemName: iconName)
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(isSelected ? .white : AppTheme.iconForeground)
+                    .foregroundStyle(isSelected ? .white : tint)
 
                 Text(title)
                     .font(.system(size: 12, weight: .semibold))
@@ -333,23 +336,23 @@ struct AddTransactionSheet: View {
             .background {
                 if isSelected {
                     RoundedRectangle(cornerRadius: 14, style: .continuous)
-                        .fill(AppTheme.accent)
-                        .shadow(color: AppTheme.accent.opacity(0.22), radius: 6, x: 0, y: 2)
+                        .fill(AppTheme.darkSurface)
+                        .shadow(color: Color.black.opacity(0.14), radius: 8, x: 0, y: 3)
                 } else {
                     ZStack {
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
                             .fill(.ultraThinMaterial)
                         RoundedRectangle(cornerRadius: 14, style: .continuous)
-                            .fill(Color.white.opacity(0.72))
+                            .fill(Color.white.opacity(0.50))
                     }
-                    .shadow(color: AppTheme.cardShadowColor, radius: 5, x: 0, y: 2)
+                    .shadow(color: AppTheme.cardShadowColor, radius: 6, x: 0, y: 2)
                 }
             }
             .overlay(
                 RoundedRectangle(cornerRadius: 14, style: .continuous)
                     .strokeBorder(
-                        isSelected ? Color.clear : AppTheme.hairline,
-                        lineWidth: 0.85
+                        Color.white.opacity(isSelected ? 0.12 : 0.58),
+                        lineWidth: 0.7
                     )
                     .allowsHitTesting(false)
             )
@@ -375,6 +378,7 @@ struct AddTransactionSheet: View {
                         HStack(spacing: 8) {
                             ForEach(availableAccounts) { account in
                                 let isSelected = selectedAccount?.uuid == account.uuid
+                                let accent = AppTheme.accountColor(account)
 
                                 Button {
                                     Haptics.selection()
@@ -383,7 +387,7 @@ struct AddTransactionSheet: View {
                                     HStack(spacing: 6) {
                                         Image(systemName: account.iconName)
                                             .font(.system(size: 13, weight: .semibold))
-                                            .foregroundStyle(isSelected ? .white : AppTheme.iconForeground)
+                                            .foregroundStyle(isSelected ? .white : accent)
 
                                         Text(account.name)
                                             .font(.system(size: 13, weight: .semibold))
@@ -393,7 +397,7 @@ struct AddTransactionSheet: View {
                                     .padding(.vertical, 9)
                                     .background(
                                         Capsule()
-                                            .fill(isSelected ? AppTheme.accent : AppTheme.subtleFill)
+                                            .fill(isSelected ? AppTheme.darkSurface : AppTheme.subtleFill)
                                     )
                                 }
                                 .buttonStyle(ScalePressButtonStyle(pressedScale: 0.95))

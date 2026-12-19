@@ -2,64 +2,86 @@ import SwiftUI
 import UIKit
 
 enum AppTheme {
-    // MARK: - Core Monochrome Palette (Single Source of Truth)
+    // MARK: - Core Palette (Single Source of Truth)
     static let background = Color(hex: "#F2F2F4")
-    static let backgroundCoolWhite = Color(hex: "#FAFBFD")
     static let cardBackground = Color.white
-    static let ink = Color(hex: "#1C1C1E")
-    static let black = Color(hex: "#0E0E0E")
-
     static let darkSurface = Color(hex: "#1C1C1E")
-    static let darkSurfaceElevated = Color(hex: "#2B2B2E")
+    static let darkSurfaceElevated = Color(hex: "#27272A")
     static let darkTabActivePill = Color(hex: "#3A3A3D")
 
+    static let accent = Color(hex: "#2F7DE1")
+    static let accentLight = Color(hex: "#5AA0F2")
+    static let success = Color(hex: "#16A34A")
+    static let danger = Color(hex: "#E53935")
+    static let warning = Color(hex: "#D97706")
+    static let warningFill = Color(hex: "#FEF3C7")
+    static let payLaterAccent = Color(hex: "#8B5CF6")
+
     static let textPrimary = Color(hex: "#1C1C1E")
-    /// Accessible secondary text (~5.9:1 on white, ~5.2:1 on #F2F2F4)
-    static let textSecondary = Color(hex: "#636366")
+    static let textSecondary = Color(hex: "#6E6E73")
     static let textTertiary = Color(hex: "#8E8E93")
     static let hairline = Color(hex: "#E5E5EA")
-    static let subtleFill = Color(hex: "#E5E5EA")
-
-    /// Minimal blue accent (matches the app logo's dot)
-    static let accent = Color(hex: "#4C9BFF")
-    /// Danger red: destructive actions, overdue, and over-credit-limit states only
-    static let danger = Color(hex: "#DC2626")
-
-    // MARK: - Semantic Tokens
+    static let subtleFill = Color(hex: "#ECECEF")
     static let iconChipBackground = Color(hex: "#E5E5EA")
     static let iconForeground = Color(hex: "#1C1C1E")
 
-    static let expenseAmount = Color(hex: "#1C1C1E")
-    static let incomeAmount = Color(hex: "#4C9BFF")
-    static let transferAmount = Color(hex: "#636366")
+    // MARK: - Semantic Amount Tokens
+    static let expenseAmount = danger
+    static let incomeAmount = success
+    static let transferAmount = accent
 
-    // MARK: - Chart Tokens (Blue Top / Grayscale Remainder)
-    static let chartPrimary = Color(hex: "#4C9BFF")
-    static let chartSecondary = Color(hex: "#8E8E93")
-    static let chartTertiary = Color(hex: "#C7C7CC")
-    static let chartTrack = Color(hex: "#E5E5EA")
+    // MARK: - Ambient Pastel Blobs (GlassBackground)
+    static let blobBlue = Color(hex: "#2F7DE1")
+    static let blobMint = Color(hex: "#10B981")
+    static let blobPurple = Color(hex: "#8B5CF6")
+    static let blobPeach = Color(hex: "#FB923C")
 
-    // MARK: - Wallet Card Tokens (Black Leather, Blue-Gray Bills, Gray/White Cards)
+    // MARK: - Wallet Card Tokens (Black Leather, Blue Peso Bills, Blue/Green Cards)
     static let leatherBackTop = Color(hex: "#19191B")
     static let leatherBackBottom = Color(hex: "#0F0F11")
     static let leatherFrontTop = Color(hex: "#2D2D31")
     static let leatherFrontMid = Color(hex: "#1E1E21")
     static let leatherFrontBottom = Color(hex: "#141416")
-    static let leatherStitch = Color(hex: "#8E8E93")
 
-    static let billBlueGrayLight = Color(hex: "#D6E3F0")
-    static let billBlueGrayMid = Color(hex: "#A8C1DA")
-    static let billBlueGrayDark = Color(hex: "#7A99B8")
-    static let billInk = Color(hex: "#2C4259")
+    static let billBlueLight = Color(hex: "#C8E6FC")
+    static let billBlueMid = Color(hex: "#8BC5F2")
+    static let billBlueDark = Color(hex: "#589FDB")
+    static let billSun = Color(hex: "#FEF3C7")
+    static let billInk = Color(hex: "#1E4B7A")
 
-    static let peekCardWhiteTop = Color(hex: "#F8F8FA")
-    static let peekCardWhiteBottom = Color(hex: "#E5E5EA")
-    static let peekCardGrayTop = Color(hex: "#D1D1D6")
-    static let peekCardGrayBottom = Color(hex: "#AEAEB2")
-    static let peekCardDarkGrayTop = Color(hex: "#636366")
-    static let peekCardDarkGrayBottom = Color(hex: "#48484A")
-    static let peekCardChipLight = Color(hex: "#D1D1D6")
-    static let peekCardChipDark = Color(hex: "#8E8E93")
+    static let gcashCardBackTop = Color(hex: "#1D4ED8")
+    static let gcashCardBackBottom = Color(hex: "#2563EB")
+    static let gcashCardFrontTop = Color(hex: "#2F7DE1")
+    static let gcashCardFrontBottom = Color(hex: "#5AA8FA")
+
+    static let mayaCardBackTop = Color(hex: "#047857")
+    static let mayaCardBackBottom = Color(hex: "#0D9488")
+    static let mayaCardFrontTop = Color(hex: "#10B981")
+    static let mayaCardFrontBottom = Color(hex: "#34D399")
+
+    static let chipGoldLight = Color(hex: "#FDE68A")
+    static let chipGoldDark = Color(hex: "#D97706")
+
+    // MARK: - Category & Account Color Helpers
+    static func color(forHex hex: String) -> Color {
+        Color(hex: hex)
+    }
+
+    static func categoryColor(_ category: ExpenseCategory) -> Color {
+        Color(hex: category.colorHex)
+    }
+
+    static func incomeCategoryColor(_ category: IncomeCategory) -> Color {
+        Color(hex: category.colorHex)
+    }
+
+    static func accountColor(_ account: Account) -> Color {
+        Color(hex: account.colorHex)
+    }
+
+    static func transactionColor(_ transaction: Transaction) -> Color {
+        Color(hex: transaction.accentColorHex)
+    }
 
     // MARK: - Radii
     static let cardCornerRadius: CGFloat = 24
@@ -73,9 +95,9 @@ enum AppTheme {
     static let floatingTabBarClearance: CGFloat = 112
 
     // MARK: - Shadows
-    static let cardShadowColor = Color.black.opacity(0.05)
-    static let cardShadowRadius: CGFloat = 14
-    static let cardShadowY: CGFloat = 5
+    static let cardShadowColor = Color.black.opacity(0.055)
+    static let cardShadowRadius: CGFloat = 16
+    static let cardShadowY: CGFloat = 6
 
     static let floatingShadowColor = Color.black.opacity(0.22)
     static let floatingShadowRadius: CGFloat = 20

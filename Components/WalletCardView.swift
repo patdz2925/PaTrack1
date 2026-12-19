@@ -126,7 +126,7 @@ struct WalletCardView: View {
         case .gcash:
             ZStack(alignment: .top) {
                 GenericPaymentCardView(
-                    colors: [AppTheme.peekCardDarkGrayTop, AppTheme.peekCardDarkGrayBottom],
+                    colors: [AppTheme.gcashCardBackTop, AppTheme.gcashCardBackBottom],
                     tagLabel: "WALLET",
                     showsChip: false,
                     isLightCard: false
@@ -138,10 +138,10 @@ struct WalletCardView: View {
                 .opacity(itemRevealed[0] ? 1 : 0)
 
                 GenericPaymentCardView(
-                    colors: [AppTheme.peekCardWhiteTop, AppTheme.peekCardWhiteBottom],
+                    colors: [AppTheme.gcashCardFrontTop, AppTheme.gcashCardFrontBottom],
                     tagLabel: "E-WALLET",
                     showsChip: true,
-                    isLightCard: true
+                    isLightCard: false
                 )
                 .frame(height: 114)
                 .padding(.horizontal, 18)
@@ -153,10 +153,10 @@ struct WalletCardView: View {
         case .mayaSavings:
             ZStack(alignment: .top) {
                 GenericPaymentCardView(
-                    colors: [AppTheme.peekCardGrayTop, AppTheme.peekCardGrayBottom],
+                    colors: [AppTheme.mayaCardBackTop, AppTheme.mayaCardBackBottom],
                     tagLabel: "VAULT",
                     showsChip: false,
-                    isLightCard: true
+                    isLightCard: false
                 )
                 .frame(height: 112)
                 .padding(.horizontal, 26)
@@ -165,10 +165,10 @@ struct WalletCardView: View {
                 .opacity(itemRevealed[0] ? 1 : 0)
 
                 GenericPaymentCardView(
-                    colors: [AppTheme.peekCardWhiteTop, AppTheme.peekCardWhiteBottom],
+                    colors: [AppTheme.mayaCardFrontTop, AppTheme.mayaCardFrontBottom],
                     tagLabel: "SAVINGS",
                     showsChip: true,
-                    isLightCard: true
+                    isLightCard: false
                 )
                 .frame(height: 114)
                 .padding(.horizontal, 18)
@@ -187,10 +187,10 @@ struct WalletCardView: View {
                     .opacity(itemRevealed[0] ? 1 : 0)
 
                 GenericPaymentCardView(
-                    colors: [AppTheme.peekCardGrayTop, AppTheme.peekCardGrayBottom],
+                    colors: [AppTheme.mayaCardBackBottom, AppTheme.mayaCardFrontBottom],
                     tagLabel: "SAVINGS",
                     showsChip: false,
-                    isLightCard: true
+                    isLightCard: false
                 )
                 .frame(height: 112)
                 .padding(.horizontal, 22)
@@ -199,10 +199,10 @@ struct WalletCardView: View {
                 .opacity(itemRevealed[1] ? 1 : 0)
 
                 GenericPaymentCardView(
-                    colors: [AppTheme.peekCardWhiteTop, AppTheme.peekCardWhiteBottom],
+                    colors: [AppTheme.gcashCardFrontTop, AppTheme.gcashCardFrontBottom],
                     tagLabel: "WALLET",
                     showsChip: true,
-                    isLightCard: true
+                    isLightCard: false
                 )
                 .frame(height: 114)
                 .padding(.horizontal, 18)
@@ -211,10 +211,11 @@ struct WalletCardView: View {
                 .opacity(itemRevealed[2] ? 1 : 0)
             }
 
-        case .custom:
+        case .custom(let colorHex):
+            let base = AppTheme.color(forHex: colorHex)
             ZStack(alignment: .top) {
                 GenericPaymentCardView(
-                    colors: [AppTheme.peekCardDarkGrayTop, AppTheme.peekCardDarkGrayBottom],
+                    colors: [base.opacity(0.82), base],
                     tagLabel: "ACCOUNT",
                     showsChip: false,
                     isLightCard: false
@@ -226,10 +227,10 @@ struct WalletCardView: View {
                 .opacity(itemRevealed[0] ? 1 : 0)
 
                 GenericPaymentCardView(
-                    colors: [AppTheme.peekCardWhiteTop, AppTheme.peekCardWhiteBottom],
+                    colors: [base, base.opacity(0.75)],
                     tagLabel: "WALLET",
                     showsChip: true,
-                    isLightCard: true
+                    isLightCard: false
                 )
                 .frame(height: 114)
                 .padding(.horizontal, 18)
@@ -302,10 +303,10 @@ struct WalletCardView: View {
                 )
                 .offset(y: 1)
 
-            // Dashed leather stitching thread (gray)
+            // Dashed leather stitching thread
             stitchedShape
                 .stroke(
-                    AppTheme.leatherStitch.opacity(0.65),
+                    Color.white.opacity(0.28),
                     style: StrokeStyle(lineWidth: 1.35, lineCap: .round, dash: [5.5, 5.5])
                 )
 
@@ -599,9 +600,9 @@ private struct PesoBillShapeView: View {
                 .fill(
                     LinearGradient(
                         colors: [
-                            AppTheme.billBlueGrayLight.opacity(tintStrength),
-                            AppTheme.billBlueGrayMid.opacity(tintStrength),
-                            AppTheme.billBlueGrayDark.opacity(tintStrength)
+                            AppTheme.billBlueLight.opacity(tintStrength),
+                            AppTheme.billBlueMid.opacity(tintStrength),
+                            AppTheme.billBlueDark.opacity(tintStrength)
                         ],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
@@ -626,7 +627,7 @@ private struct PesoBillShapeView: View {
                     // Stylized geometric 8-point sun-ray emblem
                     Image(systemName: "sun.max.fill")
                         .font(.system(size: 26, weight: .light))
-                        .foregroundStyle(Color.white.opacity(0.45))
+                        .foregroundStyle(AppTheme.billSun.opacity(0.55))
                         .position(x: w * 0.64, y: h * 0.44)
 
                     // Subtle diagonal security band
@@ -735,7 +736,7 @@ private struct GenericEMVChipView: View {
             chipShape
                 .fill(
                     LinearGradient(
-                        colors: [AppTheme.peekCardChipLight, AppTheme.peekCardChipDark],
+                        colors: [AppTheme.chipGoldLight, AppTheme.chipGoldDark.opacity(0.85)],
                         startPoint: .topLeading,
                         endPoint: .bottomTrailing
                     )

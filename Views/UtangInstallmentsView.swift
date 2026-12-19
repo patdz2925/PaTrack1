@@ -352,17 +352,17 @@ struct UtangInstallmentsView: View {
                 } label: {
                     Text(segment.rawValue)
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(isSelected ? .white : AppTheme.textSecondary)
+                        .foregroundStyle(isSelected ? AppTheme.textPrimary : AppTheme.textSecondary)
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 11)
                         .background(
                             RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                .fill(isSelected ? AppTheme.accent : Color.clear)
+                                .fill(isSelected ? AppTheme.cardBackground : Color.clear)
                                 .shadow(
-                                    color: isSelected ? AppTheme.accent.opacity(0.22) : Color.clear,
-                                    radius: 6,
+                                    color: isSelected ? AppTheme.cardShadowColor : Color.clear,
+                                    radius: 8,
                                     x: 0,
-                                    y: 2
+                                    y: 3
                                 )
                         )
                 }
@@ -425,18 +425,21 @@ struct UtangInstallmentsView: View {
 
     private func utangCard(_ debt: Debt) -> some View {
         let overdue = debt.isOverdue()
-        let barColor: Color = overdue ? AppTheme.danger : AppTheme.accent
+        let tint: Color = debt.isPaidOff
+            ? AppTheme.success
+            : (overdue ? AppTheme.danger : (debt.direction == .iOwe ? AppTheme.danger : AppTheme.success))
+        let barColor: Color = debt.isPaidOff ? AppTheme.success : (overdue ? AppTheme.danger : AppTheme.accent)
 
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 ZStack {
                     Circle()
-                        .fill(overdue ? AppTheme.danger.opacity(0.12) : AppTheme.iconChipBackground)
+                        .fill(tint.opacity(0.14))
                         .frame(width: 44, height: 44)
 
                     Image(systemName: debt.direction.iconName)
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(overdue ? AppTheme.danger : AppTheme.iconForeground)
+                        .foregroundStyle(tint)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -447,23 +450,19 @@ struct UtangInstallmentsView: View {
                             .lineLimit(1)
 
                         if debt.isPaidOff {
-                            HStack(spacing: 3) {
-                                Image(systemName: "checkmark")
-                                    .font(.system(size: 9, weight: .bold))
-                                Text("Settled")
-                                    .font(.system(size: 11, weight: .bold))
-                            }
-                            .foregroundStyle(AppTheme.ink)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2)
-                            .background(Capsule().fill(AppTheme.hairline))
+                            Text("Settled")
+                                .font(.system(size: 11, weight: .bold))
+                                .foregroundStyle(AppTheme.success)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2)
+                                .background(Capsule().fill(AppTheme.success.opacity(0.14)))
                         } else if overdue {
                             Text("Overdue")
                                 .font(.system(size: 11, weight: .bold))
                                 .foregroundStyle(AppTheme.danger)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 2)
-                                .overlay(Capsule().strokeBorder(AppTheme.danger, lineWidth: 1))
+                                .background(Capsule().fill(AppTheme.danger.opacity(0.14)))
                         }
                     }
 
@@ -509,7 +508,7 @@ struct UtangInstallmentsView: View {
                 amountLabelColumn(
                     title: "Remaining",
                     value: CurrencyFormatter.format(debt.remainingBalance),
-                    color: overdue ? AppTheme.danger : AppTheme.textPrimary
+                    color: debt.isPaidOff ? AppTheme.success : (overdue ? AppTheme.danger : AppTheme.textPrimary)
                 )
             }
 
@@ -575,7 +574,7 @@ struct UtangInstallmentsView: View {
     private func installmentCard(_ installment: Installment) -> some View {
         let overdue = installment.isOverdue()
         let completed = installment.isCompleted
-        let barTint: Color = overdue ? AppTheme.danger : AppTheme.accent
+        let tint: Color = completed ? AppTheme.success : (overdue ? AppTheme.danger : AppTheme.accent)
         let displayPayment = installment.displayMonthlyPayment
         let displayInterest = installment.displayMonthlyInterest
         let showLegacyFee = !installment.hasComputedMonthlyTotal && installment.paidWithPayLater && installment.safeMonthlyFee > .zero
@@ -584,12 +583,12 @@ struct UtangInstallmentsView: View {
             HStack(alignment: .top, spacing: 12) {
                 ZStack {
                     Circle()
-                        .fill(overdue ? AppTheme.danger.opacity(0.12) : AppTheme.iconChipBackground)
+                        .fill(tint.opacity(0.14))
                         .frame(width: 44, height: 44)
 
                     Image(systemName: installment.iconName)
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(overdue ? AppTheme.danger : AppTheme.iconForeground)
+                        .foregroundStyle(tint)
                 }
 
                 VStack(alignment: .leading, spacing: 3) {
@@ -602,10 +601,10 @@ struct UtangInstallmentsView: View {
                         if installment.paidWithPayLater {
                             Text("PayLater")
                                 .font(.system(size: 10, weight: .bold))
-                                .foregroundStyle(AppTheme.textSecondary)
+                                .foregroundStyle(AppTheme.payLaterAccent)
                                 .padding(.horizontal, 6)
                                 .padding(.vertical, 2)
-                                .background(Capsule().fill(AppTheme.subtleFill))
+                                .background(Capsule().fill(AppTheme.payLaterAccent.opacity(0.14)))
                         }
                     }
 
@@ -634,16 +633,9 @@ struct UtangInstallmentsView: View {
                     }
 
                     if completed {
-                        HStack(spacing: 3) {
-                            Image(systemName: "checkmark")
-                                .font(.system(size: 9, weight: .bold))
-                            Text("Paid")
-                                .font(.system(size: 11, weight: .bold))
-                        }
-                        .foregroundStyle(AppTheme.ink)
-                        .padding(.horizontal, 7)
-                        .padding(.vertical, 2)
-                        .background(Capsule().fill(AppTheme.hairline))
+                        Text("Completed")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(AppTheme.success)
                     } else if let nextDue = installment.nextDueDate() {
                         Text(overdue ? "Overdue · \(nextDue.formatted(.dateTime.month(.abbreviated).day()))" : "Due \(nextDue.formatted(.dateTime.month(.abbreviated).day()))")
                             .font(.system(size: 12, weight: overdue ? .bold : .regular))
@@ -683,7 +675,7 @@ struct UtangInstallmentsView: View {
             }
 
             VStack(alignment: .leading, spacing: 6) {
-                progressBar(fraction: installment.progressFraction, tint: barTint)
+                progressBar(fraction: installment.progressFraction, tint: tint)
 
                 HStack {
                     Text("Total \(CurrencyFormatter.format(installment.totalAmount))")
@@ -692,7 +684,7 @@ struct UtangInstallmentsView: View {
                     Spacer()
                     Text(completed ? "Paid in full" : "Remaining \(CurrencyFormatter.format(installment.remainingAmount))")
                         .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(AppTheme.textSecondary)
+                        .foregroundStyle(completed ? AppTheme.success : AppTheme.textSecondary)
                 }
             }
 
@@ -712,25 +704,21 @@ struct UtangInstallmentsView: View {
                 if overdue {
                     Text("Overdue")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(AppTheme.danger)
+                        .foregroundStyle(.white)
                         .padding(.horizontal, 7)
                         .padding(.vertical, 2)
-                        .overlay(Capsule().strokeBorder(AppTheme.danger, lineWidth: 1))
+                        .background(Capsule().fill(AppTheme.danger))
                 }
 
                 Spacer(minLength: 6)
 
                 if completed {
                     HStack(spacing: 4) {
-                        Image(systemName: "checkmark")
-                            .font(.system(size: 11, weight: .bold))
-                        Text("Paid")
+                        Image(systemName: "checkmark.circle.fill")
+                        Text("Paid Off")
                     }
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(AppTheme.ink)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 4)
-                    .background(Capsule().fill(AppTheme.hairline))
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(AppTheme.success)
                 } else {
                     Button {
                         Haptics.impactLight()
@@ -738,12 +726,12 @@ struct UtangInstallmentsView: View {
                     } label: {
                         Text("Mark as paid")
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(overdue ? AppTheme.danger : AppTheme.accent)
-                            .padding(.horizontal, overdue ? 10 : 4)
-                            .padding(.vertical, overdue ? 5 : 2)
-                            .overlay(
+                            .foregroundStyle(overdue ? .white : AppTheme.accent)
+                            .padding(.horizontal, overdue ? 12 : 4)
+                            .padding(.vertical, overdue ? 6 : 2)
+                            .background(
                                 Capsule()
-                                    .strokeBorder(overdue ? AppTheme.danger : Color.clear, lineWidth: 1)
+                                    .fill(overdue ? AppTheme.danger : Color.clear)
                             )
                     }
                     .buttonStyle(ScalePressButtonStyle(pressedScale: 0.94))
@@ -798,11 +786,11 @@ struct UtangInstallmentsView: View {
         VStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(AppTheme.iconChipBackground)
+                    .fill(AppTheme.accent.opacity(0.12))
                     .frame(width: 54, height: 54)
                 Image(systemName: iconName)
                     .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(AppTheme.iconForeground)
+                    .foregroundStyle(AppTheme.accent)
             }
 
             VStack(spacing: 4) {
@@ -1026,7 +1014,7 @@ private struct TotalIOweBreakdownSheet: View {
                         if upcomingPayments.isEmpty {
                             HStack(spacing: 10) {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .foregroundStyle(AppTheme.iconForeground)
+                                    .foregroundStyle(AppTheme.success)
                                 Text("No upcoming due dates from Utang or PayLater plans.")
                                     .font(.system(size: 13))
                                     .foregroundStyle(AppTheme.textSecondary)
@@ -1036,14 +1024,15 @@ private struct TotalIOweBreakdownSheet: View {
                         } else {
                             VStack(spacing: 10) {
                                 ForEach(upcomingPayments) { item in
+                                    let tint: Color = item.isOverdue ? AppTheme.danger : AppTheme.warning
                                     HStack(spacing: 12) {
                                         ZStack {
                                             Circle()
-                                                .fill(item.isOverdue ? AppTheme.danger.opacity(0.12) : AppTheme.iconChipBackground)
+                                                .fill(tint.opacity(0.14))
                                                 .frame(width: 40, height: 40)
                                             Image(systemName: item.iconName)
                                                 .font(.system(size: 15, weight: .semibold))
-                                                .foregroundStyle(item.isOverdue ? AppTheme.danger : AppTheme.iconForeground)
+                                                .foregroundStyle(tint)
                                         }
 
                                         VStack(alignment: .leading, spacing: 2) {

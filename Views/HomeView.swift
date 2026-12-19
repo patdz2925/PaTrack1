@@ -339,6 +339,7 @@ struct HomeView: View {
     private var payLaterOwedCard: some View {
         let hasOverduePlan = primaryPayLaterDueSummary?.duePlans.contains(where: { $0.isOverdue() }) ?? false
         let showRed = isPayLaterOverdue || hasOverduePlan
+        let accent: Color = showRed ? AppTheme.danger : AppTheme.payLaterAccent
         let subtitle: String = {
             if isPayLaterOverdue, let due = primaryCreditLineDueText {
                 return "Overdue · \(due)"
@@ -353,12 +354,12 @@ struct HomeView: View {
             HStack(spacing: 12) {
                 ZStack {
                     Circle()
-                        .fill(showRed ? AppTheme.danger.opacity(0.12) : AppTheme.iconChipBackground)
+                        .fill(accent.opacity(0.14))
                         .frame(width: 38, height: 38)
 
                     Image(systemName: "creditcard.fill")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(showRed ? AppTheme.danger : AppTheme.iconForeground)
+                        .foregroundStyle(accent)
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
@@ -376,7 +377,11 @@ struct HomeView: View {
 
                 Text(isBalanceHidden ? CurrencyFormatter.masked() : CurrencyFormatter.format(payLaterOwed))
                     .font(.system(size: 16, weight: .bold).monospacedDigit())
-                    .foregroundStyle(showRed ? AppTheme.danger : AppTheme.textPrimary)
+                    .foregroundStyle(
+                        showRed
+                            ? AppTheme.danger
+                            : (payLaterOwed > .zero ? AppTheme.textPrimary : AppTheme.success)
+                    )
                     .lineLimit(1)
                     .minimumScaleFactor(0.75)
                     .contentTransition(.numericText())

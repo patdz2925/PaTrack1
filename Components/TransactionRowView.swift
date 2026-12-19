@@ -4,6 +4,10 @@ struct TransactionRowView: View {
     let transaction: Transaction
     let accounts: [Account]
 
+    private var accentColor: Color {
+        AppTheme.transactionColor(transaction)
+    }
+
     private var amountColor: Color {
         switch transaction.kind {
         case .expense:
@@ -19,12 +23,12 @@ struct TransactionRowView: View {
         HStack(spacing: 12) {
             ZStack {
                 Circle()
-                    .fill(AppTheme.iconChipBackground)
+                    .fill(accentColor.opacity(0.14))
                     .frame(width: 44, height: 44)
 
                 Image(systemName: transaction.iconName)
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(AppTheme.iconForeground)
+                    .foregroundStyle(accentColor)
             }
 
             VStack(alignment: .leading, spacing: 3) {

@@ -316,17 +316,17 @@ struct AddInstallmentSheet: View {
                     let termLabel = calc.months == 1 ? "1 month" : "\(calc.months) months"
                     Text("\(CurrencyFormatter.format(calc.monthlyPayment))/mo × \(termLabel) · Interest \(CurrencyFormatter.format(calc.totalInterest))")
                         .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(AppTheme.textSecondary)
+                        .foregroundStyle(AppTheme.payLaterAccent)
                         .multilineTextAlignment(.center)
                 } else if previewFinalPayment != previewPerPayment {
                     Text("\(CurrencyFormatter.format(previewPerPayment))/mo · Last \(CurrencyFormatter.format(previewFinalPayment))")
                         .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(AppTheme.textSecondary)
+                        .foregroundStyle(AppTheme.accent)
                         .multilineTextAlignment(.center)
                 } else {
                     Text("\(CurrencyFormatter.format(previewPerPayment)) × \(totalPayments) payments")
                         .font(.system(size: 12, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(AppTheme.textSecondary)
+                        .foregroundStyle(AppTheme.accent)
                         .multilineTextAlignment(.center)
                 }
             }
@@ -343,11 +343,11 @@ struct AddInstallmentSheet: View {
                 HStack(spacing: 10) {
                     ZStack {
                         Circle()
-                            .fill(AppTheme.iconChipBackground)
+                            .fill(AppTheme.payLaterAccent.opacity(0.14))
                             .frame(width: 34, height: 34)
                         Image(systemName: "creditcard.fill")
                             .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(AppTheme.iconForeground)
+                            .foregroundStyle(AppTheme.payLaterAccent)
                     }
 
                     VStack(alignment: .leading, spacing: 2) {
@@ -373,7 +373,7 @@ struct AddInstallmentSheet: View {
                         Spacer()
                         Text(payLater.name)
                             .font(.system(size: 13, weight: .bold))
-                            .foregroundStyle(AppTheme.textPrimary)
+                            .foregroundStyle(AppTheme.payLaterAccent)
                     }
                 } else {
                     Text("No PayLater credit-line account found.")
@@ -431,7 +431,7 @@ struct AddInstallmentSheet: View {
                                 Spacer()
                                 Text("\(totalPayments) months")
                                     .font(.system(size: 13, weight: .bold).monospacedDigit())
-                                    .foregroundStyle(AppTheme.textPrimary)
+                                    .foregroundStyle(AppTheme.payLaterAccent)
                             }
                         }
                     }
@@ -449,7 +449,7 @@ struct AddInstallmentSheet: View {
                         if parsedActualMonthlyOverride != nil {
                             Text("Overridden by actual amount")
                                 .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(AppTheme.textSecondary)
+                                .foregroundStyle(AppTheme.payLaterAccent)
                         }
                     }
 
@@ -514,7 +514,7 @@ struct AddInstallmentSheet: View {
                 .padding(.vertical, 9)
                 .background(
                     Capsule()
-                        .fill(isSelected ? AppTheme.accent : AppTheme.subtleFill)
+                        .fill(isSelected ? AppTheme.darkSurface : AppTheme.subtleFill)
                 )
         }
         .buttonStyle(ScalePressButtonStyle(pressedScale: 0.95))
@@ -531,7 +531,7 @@ struct AddInstallmentSheet: View {
             HStack(spacing: 6) {
                 Image(systemName: "function")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundStyle(AppTheme.iconForeground)
+                    .foregroundStyle(AppTheme.payLaterAccent)
                 Text("PayLater Breakdown")
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(AppTheme.textPrimary)
@@ -539,10 +539,10 @@ struct AddInstallmentSheet: View {
                 if calc.isOverridden {
                     Text("Custom monthly")
                         .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(AppTheme.textSecondary)
+                        .foregroundStyle(AppTheme.payLaterAccent)
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(Capsule().fill(AppTheme.subtleFill))
+                        .background(Capsule().fill(AppTheme.payLaterAccent.opacity(0.14)))
                 }
             }
 
@@ -555,7 +555,7 @@ struct AddInstallmentSheet: View {
             breakdownRow(
                 label: "Monthly installment (\(monthsLabel))",
                 value: CurrencyFormatter.format(calc.monthlyPayment),
-                valueColor: AppTheme.textPrimary,
+                valueColor: AppTheme.payLaterAccent,
                 isEmphasized: true
             )
             breakdownRow(
@@ -566,7 +566,7 @@ struct AddInstallmentSheet: View {
             breakdownRow(
                 label: "Total interest paid",
                 value: CurrencyFormatter.format(calc.totalInterest),
-                valueColor: AppTheme.textPrimary
+                valueColor: calc.totalInterest > .zero ? AppTheme.danger : AppTheme.textPrimary
             )
             breakdownRow(
                 label: "Monthly interest amount",
@@ -1018,7 +1018,7 @@ struct MarkInstallmentPaidSheet: View {
 
                     Text(CurrencyFormatter.format(totalOutflow))
                         .font(.system(size: 34, weight: .bold).monospacedDigit())
-                        .foregroundStyle(AppTheme.textPrimary)
+                        .foregroundStyle(installment.paidWithPayLater ? AppTheme.accent : AppTheme.danger)
                         .lineLimit(1)
                         .minimumScaleFactor(0.65)
                         .padding(.top, 2)
@@ -1044,7 +1044,7 @@ struct MarkInstallmentPaidSheet: View {
                                 Spacer()
                                 Text(CurrencyFormatter.format(interestAmount))
                                     .font(.system(size: 12, weight: .bold).monospacedDigit())
-                                    .foregroundStyle(AppTheme.textPrimary)
+                                    .foregroundStyle(interestAmount > .zero ? AppTheme.danger : AppTheme.textPrimary)
                             }
                         }
                         .padding(.top, 4)
@@ -1083,6 +1083,7 @@ struct MarkInstallmentPaidSheet: View {
                             HStack(spacing: 8) {
                                 ForEach(eligibleAccounts) { account in
                                     let isSelected = selectedAccount?.uuid == account.uuid
+                                    let accent = AppTheme.accountColor(account)
 
                                     Button {
                                         Haptics.selection()
@@ -1091,7 +1092,7 @@ struct MarkInstallmentPaidSheet: View {
                                         HStack(spacing: 6) {
                                             Image(systemName: account.iconName)
                                                 .font(.system(size: 13, weight: .semibold))
-                                                .foregroundStyle(isSelected ? .white : AppTheme.iconForeground)
+                                                .foregroundStyle(isSelected ? .white : accent)
 
                                             Text(account.name)
                                                 .font(.system(size: 13, weight: .semibold))
@@ -1101,7 +1102,7 @@ struct MarkInstallmentPaidSheet: View {
                                         .padding(.vertical, 9)
                                         .background(
                                             Capsule()
-                                                .fill(isSelected ? AppTheme.accent : AppTheme.subtleFill)
+                                                .fill(isSelected ? AppTheme.darkSurface : AppTheme.subtleFill)
                                         )
                                     }
                                     .buttonStyle(ScalePressButtonStyle(pressedScale: 0.95))

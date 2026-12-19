@@ -230,7 +230,13 @@ struct ProfileSettingsSheet: View {
                 VStack(spacing: 12) {
                     ZStack {
                         Circle()
-                            .fill(AppTheme.darkSurface)
+                            .fill(
+                                LinearGradient(
+                                    colors: [AppTheme.accent, AppTheme.accentLight],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
                             .frame(width: 68, height: 68)
 
                         if initials.isEmpty {
@@ -353,12 +359,12 @@ struct RemindersSheet: View {
                         VStack(spacing: 12) {
                             ZStack {
                                 Circle()
-                                    .fill(AppTheme.iconChipBackground)
+                                    .fill(AppTheme.success.opacity(0.14))
                                     .frame(width: 56, height: 56)
 
                                 Image(systemName: "checkmark.seal.fill")
                                     .font(.system(size: 24, weight: .semibold))
-                                    .foregroundStyle(AppTheme.iconForeground)
+                                    .foregroundStyle(AppTheme.success)
                             }
 
                             Text("All caught up!")
@@ -398,8 +404,7 @@ struct RemindersSheet: View {
                             reminderGroupSection(
                                 title: "Due Within 7 Days (\(upcomingItems.count))",
                                 items: upcomingItems,
-                                tint: AppTheme.textPrimary,
-                                isOverdueGroup: false
+                                tint: AppTheme.warning
                             )
                         }
                     }
@@ -414,8 +419,7 @@ struct RemindersSheet: View {
     private func reminderGroupSection(
         title: String,
         items: [ReminderItem],
-        tint: Color,
-        isOverdueGroup: Bool = true
+        tint: Color
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(title)
@@ -427,12 +431,12 @@ struct RemindersSheet: View {
                     HStack(spacing: 12) {
                         ZStack {
                             Circle()
-                                .fill(isOverdueGroup ? AppTheme.danger.opacity(0.12) : AppTheme.iconChipBackground)
+                                .fill(tint.opacity(0.14))
                                 .frame(width: 42, height: 42)
 
                             Image(systemName: item.iconName)
                                 .font(.system(size: 16, weight: .semibold))
-                                .foregroundStyle(isOverdueGroup ? AppTheme.danger : AppTheme.iconForeground)
+                                .foregroundStyle(tint)
                         }
 
                         VStack(alignment: .leading, spacing: 3) {
@@ -489,11 +493,11 @@ struct HelpGuideSheet: View {
                         HStack(spacing: 10) {
                             ZStack {
                                 Circle()
-                                    .fill(AppTheme.iconChipBackground)
+                                    .fill(AppTheme.accent.opacity(0.14))
                                     .frame(width: 40, height: 40)
                                 Image(systemName: "bolt.circle.fill")
                                     .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(AppTheme.iconForeground)
+                                    .foregroundStyle(AppTheme.accent)
                             }
                             Text("Control Center Quick-Add")
                                 .font(.system(size: 16, weight: .bold))
@@ -513,11 +517,11 @@ struct HelpGuideSheet: View {
                         HStack(spacing: 10) {
                             ZStack {
                                 Circle()
-                                    .fill(AppTheme.iconChipBackground)
+                                    .fill(AppTheme.success.opacity(0.14))
                                     .frame(width: 40, height: 40)
                                 Image(systemName: "externaldrive.fill")
                                     .font(.system(size: 17, weight: .semibold))
-                                    .foregroundStyle(AppTheme.iconForeground)
+                                    .foregroundStyle(AppTheme.success)
                             }
                             Text("Offline Backup Reminder")
                                 .font(.system(size: 16, weight: .bold))
@@ -534,11 +538,11 @@ struct HelpGuideSheet: View {
                         HStack(spacing: 10) {
                             ZStack {
                                 Circle()
-                                    .fill(AppTheme.iconChipBackground)
+                                    .fill(AppTheme.payLaterAccent.opacity(0.14))
                                     .frame(width: 40, height: 40)
                                 Image(systemName: "creditcard.fill")
                                     .font(.system(size: 16, weight: .semibold))
-                                    .foregroundStyle(AppTheme.iconForeground)
+                                    .foregroundStyle(AppTheme.payLaterAccent)
                             }
                             Text("PayLater & Utang Tips")
                                 .font(.system(size: 16, weight: .bold))
